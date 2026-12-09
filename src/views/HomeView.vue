@@ -8,6 +8,7 @@ import { playSlotClick, playXpChime } from '../services/launcherSfx'
 
 const launcher = useLauncherStore()
 const copiedIp = ref(false)
+const parallax = ref({ x: 0, y: 0 })
 
 const servers = computed<GameServer[]>(() => launcher.serverList)
 const activeServer = computed(
@@ -19,6 +20,11 @@ const heroUrl = computed(() => resolveWorldHero(activeServer.value))
 const iconUrl = computed(() => resolveWorldIcon(activeServer.value))
 const worldTag = computed(() => resolveWorldTag(activeServer.value))
 const worldAccent = computed(() => resolveWorldAccent(activeServer.value))
+
+function feat(key: string) {
+  const f = activeServer.value?.features
+  return !f || f[key] !== false
+}
 
 const serverAddress = computed(() => {
   const s = activeServer.value
@@ -34,12 +40,41 @@ const maintenanceBlocks = computed(
 const canPlay = computed(() => !launcher.isBusy && online.value !== false && !maintenanceBlocks.value)
 
 const playLabel = computed(() => {
-  if (launcher.isBusy) return 'Подготовка…'
+  if (launcher.isBusy) {
+    const pct = Math.round(launcher.progress?.percent || 0)
+    return pct > 0 && pct < 100 ? `Загрузка ${pct}%` : 'Подготовка…'
+  }
   if (online.value === false) return 'Сервер офлайн'
   if (maintenanceBlocks.value) return 'Тех. работы'
   if (maintenance.value) return 'Играть · тех. работы'
   return 'Играть сейчас'
 })
+
+const formattedBalance = computed(() =>
+  new Intl.NumberFormat('ru-RU').format(Math.floor(Number(launcher.walletBalance ?? 0))),
+)
+
+// Subtle GPU-composited voxel embers floating upward across the world backdrop
+const EMBERS = Array.from({ length: 14 }, (_, i) => ({
+  id: i,
+  left: `${8 + ((i * 37) % 86)}%`,
+  size: `${3 + (i % 3) * 1.5}px`,
+  delay: `${-((i * 1.35) % 11)}s`,
+  duration: `${8 + (i % 5) * 2.2}s`,
+}))
+
+function onStageMove(e: MouseEvent) {
+  const el = e.currentTarget as HTMLElement | null
+  if (!el) return
+  const r = el.getBoundingClientRect()
+  const nx = (e.clientX - r.left) / Math.max(1, r.width) - 0.5
+  const ny = (e.clientY - r.top) / Math.max(1, r.height) - 0.5
+  parallax.value = { x: nx, y: ny }
+}
+
+function onStageLeave() {
+  parallax.value = { x: 0, y: 0 }
+}
 
 function selectServer(slug: string) {
   if (slug !== launcher.selectedSlug) {
@@ -68,106 +103,159 @@ function openGameFolder() {
 </script>
 
 <template>
-  <div class="home-stage on-dark relative flex w-full flex-1 flex-col overflow-hidden" :style="{ '--w-acc': worldAccent }">
-
-    <!-- Background artwork with smooth crossfade -->
+  <div
+    class="home-stage on-dark relative flex w-full flex-1 flex-col overflow-hidden"
+    :style="{ '--w-acc': worldAccent }"
+    @mousemove="onStageMove"
+    @mouseleave="onStageLeave"
+  >
+    <!-- Layer 1: Background artwork with gentle parallax -->
     <Transition name="bg">
-      <div :key="activeServer?.slug || 'none'" class="absolute inset-0">
+      <div
+        :key="activeServer?.slug || 'none'"
+        class="home-stage__bg-wrap absolute inset-0"
+        :style="{ transform: `translate3d(${(-parallax.x * 14).toFixed(1)}px, ${(-parallax.y * 10).toFixed(1)}px, 0) scale(1.06)` }"
+      >
         <div
-          class="home-stage__bg h-full w-full bg-cover bg-center"
+          class="h-full w-full bg-cover bg-center"
           :style="{ backgroundImage: `url(${bannerUrl})` }"
         />
       </div>
     </Transition>
 
-    <!-- Atmospheric grading + subtle obsidian grid -->
-    <div class="absolute inset-0 bg-gradient-to-r from-[#05070f]/95 via-[#060914]/65 to-[#05070f]/35" />
-    <div class="absolute inset-0 bg-gradient-to-t from-[#05070f] via-[#05070f]/55 to-transparent" />
+    <!-- Layer 2: Cinematic grading + voxel grid + accent portal aura -->
+    <div class="absolute inset-0 bg-gradient-to-r from-[#05070f]/95 via-[#060914]/65 to-[#05070f]/30" />
+    <div class="absolute inset-0 bg-gradient-to-t from-[#05070f] via-[#05070f]/45 to-transparent" />
+    <div class="home-stage__grid" aria-hidden="true" />
     <div class="home-stage__glow" aria-hidden="true" />
 
-    <!-- Floating 3D Voxel Hero Guardian (right side, Genshin/VoidRP signature) -->
-    <Transition name="hero">
-      <img
-        v-if="heroUrl"
-        :key="heroUrl"
-        :src="heroUrl"
-        alt=""
-        class="home-hero pointer-events-none select-none"
-        aria-hidden="true"
+    <!-- Layer 3: Floating voxel embers (GPU-composited, 0 CPU overhead) -->
+    <div class="pointer-events-none absolute inset-0 z-[2] overflow-hidden" aria-hidden="true">
+      <span
+        v-for="e in EMBERS"
+        :key="e.id"
+        class="home-ember"
+        :style="{
+          left: e.left,
+          width: e.size,
+          height: e.size,
+          animationDelay: e.delay,
+          animationDuration: e.duration,
+        }"
       />
-    </Transition>
+    </div>
 
-    <!-- ── Content ───────────────────────────────────────────────── -->
+    <!-- Layer 4: 3D Voxel Hero Guardian anchored DEEP behind the dock with soft bottom fade mask -->
+    <div
+      class="home-hero-anchor pointer-events-none select-none"
+      :style="{ transform: `translate3d(${(parallax.x * 16).toFixed(1)}px, ${(parallax.y * 8).toFixed(1)}px, 0)` }"
+      aria-hidden="true"
+    >
+      <div class="home-hero-aura" />
+      <Transition name="hero">
+        <img
+          v-if="heroUrl"
+          :key="heroUrl"
+          :src="heroUrl"
+          alt=""
+          class="home-hero"
+        />
+      </Transition>
+    </div>
+
+    <!-- Layer 5: Foreground Interactive Content (z-10, always above hero's masked bottom edge) -->
     <div class="relative z-10 flex flex-1 flex-col justify-between p-6">
 
-      <!-- Top Bar: World Switcher Strip + Quick Hardware Chip -->
+      <!-- Top Bar: World Switcher + Quick Telemetry Chips -->
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div v-if="servers.length > 1" class="flex flex-wrap items-center gap-2">
-          <button
-            v-for="s in servers"
-            :key="s.slug"
-            type="button"
-            class="world-tab"
-            :class="{ 'is-active': activeServer?.slug === s.slug }"
-            :style="{ '--t-acc': resolveWorldAccent(s) }"
-            @click="selectServer(s.slug)"
-          >
-            <img
-              :src="resolveWorldIcon(s)"
-              :alt="s.name"
-              class="h-6 w-6 shrink-0 rounded-md object-cover"
-              @error="onServerIconError"
-            />
-            <span class="max-w-[132px] truncate text-xs font-bold">{{ s.name }}</span>
-            <svg
-              v-if="s.staffOnly"
-              viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="11" height="11"
-              class="text-amber-300"
+        <div class="flex flex-wrap items-center gap-2">
+          <template v-if="servers.length > 1">
+            <button
+              v-for="s in servers"
+              :key="s.slug"
+              type="button"
+              class="world-tab"
+              :class="{ 'is-active': activeServer?.slug === s.slug }"
+              :style="{ '--t-acc': resolveWorldAccent(s) }"
+              @click="selectServer(s.slug)"
             >
-              <rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" />
-            </svg>
-            <span
-              class="h-1.5 w-1.5 shrink-0 rounded-full"
-              :class="s.maintenance ? 'bg-amber-400' : s.status?.online ? 'bg-emerald-400 shadow-[0_0_6px_#34d399]' : 'bg-white/30'"
-            />
-          </button>
+              <img
+                :src="resolveWorldIcon(s)"
+                :alt="s.name"
+                class="h-6 w-6 shrink-0 rounded-md object-cover"
+                @error="onServerIconError"
+              />
+              <span class="max-w-[132px] truncate text-xs font-bold">{{ s.name }}</span>
+              <svg
+                v-if="s.staffOnly"
+                viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="11" height="11"
+                class="text-amber-300"
+              >
+                <rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" />
+              </svg>
+              <span
+                class="h-1.5 w-1.5 shrink-0 rounded-full"
+                :class="s.maintenance ? 'bg-amber-400' : s.status?.online ? 'bg-emerald-400 shadow-[0_0_6px_#34d399]' : 'bg-white/30'"
+              />
+            </button>
+          </template>
+          <RouterLink
+            v-else
+            to="/servers"
+            class="world-tab is-active"
+            :style="{ '--t-acc': worldAccent }"
+            @click="playSlotClick()"
+          >
+            <img :src="iconUrl" :alt="activeServer?.name || 'VoidRP'" class="h-6 w-6 shrink-0 rounded-md object-cover" @error="onServerIconError" />
+            <span class="text-xs font-bold">{{ activeServer?.name || 'VoidRP' }}</span>
+            <span class="font-mono text-[10px] opacity-65">· миры</span>
+          </RouterLink>
         </div>
-        <div v-else />
 
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <RouterLink
+            v-if="feat('economy')"
+            to="/overview"
+            class="home-chip"
+            title="Баланс и карточка игрока"
+          >
+            <span class="h-2 w-2 rounded-[2px] bg-[#f5c351] shadow-[0_0_6px_rgba(245,195,81,0.7)]" />
+            <span class="font-mono text-[11px] font-bold text-[#fde68a]">{{ formattedBalance }} ₽</span>
+          </RouterLink>
+
           <RouterLink
             to="/settings"
-            class="inline-flex items-center gap-1.5 rounded-[11px] border border-white/12 bg-black/40 px-3 py-1.5 font-mono text-[11px] font-semibold text-white/80 backdrop-blur-md transition hover:border-white/25 hover:text-white"
-            title="Настройки памяти"
+            class="home-chip"
+            title="Настройки выделенной памяти"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13">
               <rect x="4" y="4" width="16" height="16" rx="2" /><rect x="9" y="9" width="6" height="6" />
             </svg>
-            RAM {{ launcher.currentMemoryText || '4.0 GB' }}
+            <span class="font-mono text-[11px] font-semibold">RAM {{ launcher.currentMemoryText || '4.0 GB' }}</span>
           </RouterLink>
 
           <button
             v-if="launcher.gameDirectory"
             type="button"
-            class="inline-flex items-center gap-1.5 rounded-[11px] border border-white/12 bg-black/40 px-3 py-1.5 text-[11px] font-semibold text-white/75 backdrop-blur-md transition hover:border-white/25 hover:text-white"
+            class="home-chip"
             title="Открыть папку игры"
             @click="openGameFolder"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13">
               <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />
             </svg>
-            Папка
+            <span class="text-[11px] font-semibold">Папка</span>
           </button>
         </div>
       </div>
 
       <!-- Bottom Game Identity & Tactical Launch Dock -->
-      <div class="mt-auto pt-10">
+      <div class="mt-auto pt-8">
         <Transition name="identity" mode="out-in">
-          <div :key="activeServer?.slug || 'none'" class="max-w-[660px]">
+          <div :key="activeServer?.slug || 'none'" class="max-w-[640px]">
             <!-- World tag + Live ping pill -->
             <div class="flex flex-wrap items-center gap-2">
-              <span class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/45 px-3 py-1 font-mono text-[10.5px] font-bold uppercase tracking-[0.16em] text-white/90 backdrop-blur-md">
+              <span class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/50 px-3 py-1 font-mono text-[10.5px] font-bold uppercase tracking-[0.16em] text-white/90 backdrop-blur-md">
                 <span class="h-1.5 w-1.5 rounded-full" :style="{ background: worldAccent, boxShadow: `0 0 8px ${worldAccent}` }" />
                 {{ worldTag }}
               </span>
@@ -194,19 +282,19 @@ function openGameFolder() {
                 <img :src="iconUrl" :alt="activeServer?.name || 'VoidRP'" class="h-full w-full object-cover" @error="onServerIconError" />
               </div>
               <div class="min-w-0">
-                <h1 class="font-display text-[32px] font-extrabold leading-none text-white drop-shadow-lg xl:text-[38px]">
+                <h1 class="font-display text-[32px] font-extrabold leading-none text-white drop-shadow-lg xl:text-[40px]">
                   {{ activeServer?.name || 'VoidRP' }}
                 </h1>
-                <div class="mt-2 flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
-                  <span v-if="activeServer?.mcVersion" class="rounded-md border border-white/12 bg-black/40 px-2 py-0.5 font-semibold text-white/85">
+                <div class="mt-2.5 flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+                  <span v-if="activeServer?.mcVersion" class="rounded-md border border-white/14 bg-black/45 px-2 py-0.5 font-semibold text-white/88">
                     MC {{ activeServer.mcVersion }}
                   </span>
-                  <span v-if="activeServer?.loader" class="rounded-md border border-white/12 bg-black/40 px-2 py-0.5 uppercase text-white/75">
+                  <span v-if="activeServer?.loader" class="rounded-md border border-white/14 bg-black/45 px-2 py-0.5 uppercase text-white/75">
                     {{ activeServer.loader }}
                   </span>
                   <button
                     type="button"
-                    class="inline-flex items-center gap-1.5 rounded-md border border-white/12 bg-black/40 px-2.5 py-0.5 text-white/75 transition hover:border-white/30 hover:text-white"
+                    class="inline-flex items-center gap-1.5 rounded-md border border-white/14 bg-black/45 px-2.5 py-0.5 text-white/80 transition hover:border-white/35 hover:text-white"
                     title="Скопировать IP сервера"
                     @click="copyIp"
                   >
@@ -225,52 +313,66 @@ function openGameFolder() {
           </div>
         </Transition>
 
-        <!-- Tactical Launch Dock -->
-        <div class="home-dock void-corners mt-6 flex flex-wrap items-center gap-3 rounded-[20px] p-3.5">
-          <button
-            type="button"
-            class="btn-play flex h-[52px] min-w-[230px] items-center justify-center gap-2.5 rounded-[14px] px-7 text-[15px] font-extrabold uppercase tracking-wider"
-            :disabled="!canPlay"
-            @click="handlePlay"
-          >
-            <svg v-if="launcher.isBusy" class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
-              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" />
-              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 0 1 8-8V0C5.373 0 0 5.373 0 12h4z" />
-            </svg>
-            <svg v-else-if="online === false || maintenanceBlocks" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-              <circle cx="12" cy="12" r="9" /><line x1="8" y1="12" x2="16" y2="12" />
-            </svg>
-            <svg v-else class="h-4 w-4" fill="currentColor" viewBox="0 0 20 20">
-              <path d="M6.3 2.841A1.5 1.5 0 0 0 4 4.11v11.78a1.5 1.5 0 0 0 2.3 1.269l9.344-5.89a1.5 1.5 0 0 0 0-2.538L6.3 2.84z" />
-            </svg>
-            {{ playLabel }}
-          </button>
+        <!-- Tactical Launch Dock (z-10 sits cleanly ABOVE hero's masked base) -->
+        <div class="home-dock void-corners mt-6 overflow-hidden rounded-[20px] p-3.5">
+          <div class="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              class="btn-play flex h-[52px] min-w-[232px] items-center justify-center gap-2.5 rounded-[14px] px-7 text-[15px] font-extrabold uppercase tracking-wider"
+              :disabled="!canPlay"
+              @click="handlePlay"
+            >
+              <svg v-if="launcher.isBusy" class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" />
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 0 1 8-8V0C5.373 0 0 5.373 0 12h4z" />
+              </svg>
+              <svg v-else-if="online === false || maintenanceBlocks" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <circle cx="12" cy="12" r="9" /><line x1="8" y1="12" x2="16" y2="12" />
+              </svg>
+              <svg v-else class="h-4 w-4" fill="currentColor" viewBox="0 0 20 20">
+                <path d="M6.3 2.841A1.5 1.5 0 0 0 4 4.11v11.78a1.5 1.5 0 0 0 2.3 1.269l9.344-5.89a1.5 1.5 0 0 0 0-2.538L6.3 2.84z" />
+              </svg>
+              {{ playLabel }}
+            </button>
 
-          <button
-            type="button"
-            class="btn-glass flex h-[52px] items-center gap-2 rounded-[14px] px-4 text-xs font-bold"
-            :disabled="launcher.isBusy"
-            @click="launcher.repair()"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17 17.25 21A2.652 2.652 0 0 0 21 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 1 1-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.14a4.5 4.5 0 0 0 4.486-6.336l-3.276 3.277a3.004 3.004 0 0 1-2.25-2.25l3.276-3.276a4.5 4.5 0 0 0-6.336 4.486c.091 1.076-.071 2.264-.904 2.95l-.102.085" />
-            </svg>
-            Починить клиент
-          </button>
+            <button
+              type="button"
+              class="btn-glass flex h-[52px] items-center gap-2 rounded-[14px] px-4 text-xs font-bold"
+              :disabled="launcher.isBusy"
+              @click="launcher.repair()"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17 17.25 21A2.652 2.652 0 0 0 21 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 1 1-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.14a4.5 4.5 0 0 0 4.486-6.336l-3.276 3.277a3.004 3.004 0 0 1-2.25-2.25l3.276-3.276a4.5 4.5 0 0 0-6.336 4.486c.091 1.076-.071 2.264-.904 2.95l-.102.085" />
+              </svg>
+              Починить клиент
+            </button>
 
-          <RouterLink
-            to="/mods"
-            class="btn-glass flex h-[52px] items-center gap-2 rounded-[14px] px-4 text-xs font-bold"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6.429 9.75 2.25 12l4.179 2.25m0-4.5 5.571 3 5.571-3m-11.142 0L2.25 7.5 12 2.25l9.75 5.25-4.179 2.25" />
-            </svg>
-            Моды
-          </RouterLink>
+            <RouterLink
+              to="/mods"
+              class="btn-glass flex h-[52px] items-center gap-2 rounded-[14px] px-4 text-xs font-bold"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6.429 9.75 2.25 12l4.179 2.25m0-4.5 5.571 3 5.571-3m-11.142 0L2.25 7.5 12 2.25l9.75 5.25-4.179 2.25" />
+              </svg>
+              Моды
+            </RouterLink>
 
-          <div class="ml-auto hidden lg:block text-right font-mono text-[11px] on-dark-dim">
-            <p class="font-bold text-white/85">Игрок: {{ launcher.accountNickname }}</p>
-            <p class="mt-0.5">{{ launcher.statusText || 'Клиент синхронизирован' }}</p>
+            <div class="ml-auto hidden lg:block max-w-[340px] text-right font-mono text-[11px] on-dark-dim">
+              <p class="truncate font-bold text-white/90">
+                {{ launcher.shouldShowProgress ? (launcher.progress.title || 'Подготовка клиента') : `Игрок: ${launcher.accountNickname}` }}
+              </p>
+              <p class="mt-0.5 truncate">
+                {{ launcher.shouldShowProgress ? (launcher.progress.details || launcher.statusText) : (launcher.statusText || 'Клиент синхронизирован') }}
+              </p>
+            </div>
+          </div>
+
+          <!-- Integrated bottom progress bar inside the dock when downloading/verifying -->
+          <div v-if="launcher.shouldShowProgress" class="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+            <div
+              class="progress-acc h-full rounded-full transition-all duration-300"
+              :style="{ width: `${Math.min(100, Math.max(3, launcher.progress.percent))}%` }"
+            />
           </div>
         </div>
       </div>
@@ -282,34 +384,91 @@ function openGameFolder() {
 .home-stage {
   background: #05070f;
 }
-.home-stage__bg {
-  animation: slowDrift 22s ease-in-out infinite alternate;
+.home-stage__bg-wrap {
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
-@keyframes slowDrift {
-  from { transform: scale(1.03); }
-  to { transform: scale(1.09); }
+.home-stage__grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.16;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 38px 38px;
+  mask-image: radial-gradient(ellipse 80% 70% at 72% 42%, #000, transparent 85%);
 }
 .home-stage__glow {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(ellipse 60% 65% at 80% 45%, color-mix(in srgb, var(--w-acc, #8b5cf6) 24%, transparent), transparent 72%);
+  background: radial-gradient(ellipse 56% 68% at 78% 55%, color-mix(in srgb, var(--w-acc, #8b5cf6) 28%, transparent), transparent 70%);
+}
+
+/* Floating pixel voxel embers */
+.home-ember {
+  position: absolute;
+  bottom: -12px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--w-acc, #8b5cf6) 72%, #fff);
+  box-shadow: 0 0 10px var(--w-acc, #8b5cf6);
+  opacity: 0;
+  animation: emberRise linear infinite;
+}
+@keyframes emberRise {
+  0%   { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+  12%  { opacity: 0.72; }
+  78%  { opacity: 0.48; }
+  100% { transform: translate3d(28px, -740px, 0) rotate(90deg); opacity: 0; }
+}
+
+/* 3D Hero Guardian anchored DEEP behind the dock (bottom: -36px) + soft bottom gradient fade mask
+   so the cut lower edge of the character NEVER peeks above the dock even at max mouse parallax + float peak */
+.home-hero-anchor {
+  position: absolute;
+  right: clamp(16px, 3.2vw, 56px);
+  bottom: -36px;
+  height: clamp(430px, 86%, 760px);
+  width: clamp(320px, 38vw, 560px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 4;
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+.home-hero-aura {
+  position: absolute;
+  bottom: 50px;
+  left: 50%;
+  width: 82%;
+  height: 70%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--w-acc, #8b5cf6) 34%, transparent) 0%, transparent 68%);
+  filter: blur(26px);
+  pointer-events: none;
 }
 .home-hero {
-  position: absolute;
-  right: 28px;
-  bottom: 104px;
-  height: clamp(320px, 68%, 540px);
-  max-width: 460px;
+  position: relative;
+  height: 100%;
+  width: auto;
+  max-width: 100%;
   object-fit: contain;
-  z-index: 4;
-  filter: drop-shadow(0 24px 44px rgba(0, 0, 0, 0.72)) drop-shadow(0 0 28px color-mix(in srgb, var(--w-acc, #8b5cf6) 35%, transparent));
-  animation: heroFloat 6s ease-in-out infinite;
+  object-position: bottom center;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 72%, rgba(0, 0, 0, 0.42) 87%, transparent 99%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 72%, rgba(0, 0, 0, 0.42) 87%, transparent 99%);
+  filter:
+    drop-shadow(0 22px 40px rgba(0, 0, 0, 0.7))
+    drop-shadow(0 0 26px color-mix(in srgb, var(--w-acc, #8b5cf6) 36%, transparent));
+  animation: heroFloat 6.2s ease-in-out infinite;
 }
 @keyframes heroFloat {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-9px); }
+  0%, 100% { transform: translateY(0) scale(1); }
+  50%      { transform: translateY(-9px) scale(1.012); }
 }
+
 .world-tab {
   display: inline-flex;
   align-items: center;
@@ -317,37 +476,59 @@ function openGameFolder() {
   padding: 6px 11px 6px 7px;
   border-radius: 13px;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(6, 9, 18, 0.56);
-  color: rgba(255, 255, 255, 0.72);
+  background: rgba(6, 9, 18, 0.58);
+  color: rgba(255, 255, 255, 0.74);
   backdrop-filter: blur(14px);
   cursor: pointer;
   transition: border-color 0.16s, background 0.16s, color 0.16s, transform 0.14s;
 }
 .world-tab:hover {
-  border-color: rgba(255, 255, 255, 0.3);
-  background: rgba(12, 16, 30, 0.75);
+  border-color: rgba(255, 255, 255, 0.32);
+  background: rgba(12, 16, 30, 0.78);
   color: #fff;
   transform: translateY(-1px);
 }
 .world-tab.is-active {
   border-color: var(--t-acc, var(--acc));
-  background: color-mix(in srgb, var(--t-acc, var(--acc)) 24%, rgba(8, 11, 22, 0.8));
+  background: color-mix(in srgb, var(--t-acc, var(--acc)) 24%, rgba(8, 11, 22, 0.82));
   color: #fff;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
 }
-.home-dock {
-  background: rgba(8, 11, 20, 0.78);
+
+.home-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 11px;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+  background: rgba(6, 9, 18, 0.52);
+  color: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(14px);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.home-chip:hover {
+  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(12, 16, 30, 0.76);
+  color: #fff;
+}
+
+.home-dock {
+  position: relative;
+  z-index: 12;
+  background: rgba(7, 10, 19, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  backdrop-filter: blur(24px) saturate(1.25);
+  -webkit-backdrop-filter: blur(24px) saturate(1.25);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .bg-enter-active, .bg-leave-active { transition: opacity 0.6s ease; }
 .bg-enter-from, .bg-leave-to { opacity: 0; }
 
 .hero-enter-active, .hero-leave-active { transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.16, 1, 0.3, 1); }
-.hero-enter-from { opacity: 0; transform: translateX(26px) scale(0.96); }
+.hero-enter-from { opacity: 0; transform: translateX(24px) scale(0.96); }
 .hero-leave-to { opacity: 0; transform: translateX(-14px) scale(0.96); }
 
 .identity-enter-active, .identity-leave-active { transition: opacity 0.28s ease, transform 0.28s ease; }
@@ -355,13 +536,13 @@ function openGameFolder() {
 .identity-leave-to { opacity: 0; transform: translateY(-6px); }
 
 @media (max-width: 1120px) {
-  .home-hero {
-    opacity: 0.45;
-    right: -12px;
-    height: 310px;
+  .home-hero-anchor {
+    right: -18px;
+    height: 360px;
+    opacity: 0.55;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .home-stage__bg, .home-hero { animation: none; }
+  .home-hero, .home-ember { animation: none; }
 }
 </style>

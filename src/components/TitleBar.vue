@@ -221,16 +221,19 @@ function onClose() {
   place-items: center;
   background: transparent;
   border: none;
-  color: var(--text-2);
+  color: var(--text-1);
+  opacity: 0.72;
   cursor: pointer;
-  transition: background 0.14s, color 0.14s;
+  transition: background 0.14s, color 0.14s, opacity 0.14s;
 }
 .vtitlebar__btn:hover {
   background: var(--surface-hover);
   color: var(--text-1);
+  opacity: 1;
 }
 .vtitlebar__btn--close:hover {
   background: #e11d48;
   color: #ffffff;
+  opacity: 1;
 }
 </style>
