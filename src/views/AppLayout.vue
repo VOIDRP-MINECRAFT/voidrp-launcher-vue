@@ -357,8 +357,11 @@ function onHeaderPlay() {
 
       <!-- Main content -->
       <main class="panel panel--strong relative z-10 min-h-0 flex-1 overflow-hidden">
-        <div class="h-full overflow-y-auto p-5">
-          <div v-if="routeFeatureBlocked" class="flex h-full flex-col items-center justify-center gap-3 text-center">
+        <div
+          class="flex h-full flex-col overflow-y-auto"
+          :class="route.path === '/home' ? 'p-0' : 'p-5'"
+        >
+          <div v-if="routeFeatureBlocked" class="flex flex-1 flex-col items-center justify-center gap-3 p-5 text-center">
             <div class="flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--hairline-strong)] bg-[var(--surface-2)] t-3">
               <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                 <circle cx="12" cy="12" r="9.5" />
@@ -469,6 +472,9 @@ function onHeaderPlay() {
   color: var(--acc-soft);
 }
 .page-stage {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
   min-height: 100%;
   animation: pageIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }

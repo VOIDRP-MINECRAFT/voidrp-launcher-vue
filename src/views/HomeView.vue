@@ -68,7 +68,7 @@ function openGameFolder() {
 </script>
 
 <template>
-  <div class="home-stage on-dark relative -m-5 flex min-h-[calc(100%+2.5rem)] flex-col overflow-hidden" :style="{ '--w-acc': worldAccent }">
+  <div class="home-stage on-dark relative flex w-full flex-1 flex-col overflow-hidden" :style="{ '--w-acc': worldAccent }">
 
     <!-- Background artwork with smooth crossfade -->
     <Transition name="bg">
@@ -297,10 +297,10 @@ function openGameFolder() {
 }
 .home-hero {
   position: absolute;
-  right: 24px;
-  bottom: 92px;
-  height: min(74%, 430px);
-  max-width: 390px;
+  right: 28px;
+  bottom: 104px;
+  height: clamp(320px, 68%, 540px);
+  max-width: 460px;
   object-fit: contain;
   z-index: 4;
   filter: drop-shadow(0 24px 44px rgba(0, 0, 0, 0.72)) drop-shadow(0 0 28px color-mix(in srgb, var(--w-acc, #8b5cf6) 35%, transparent));

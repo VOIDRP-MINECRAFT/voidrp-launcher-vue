@@ -28,7 +28,7 @@ function openInBrowser() {
 </script>
 
 <template>
-  <div class="flex h-full flex-col gap-3" style="min-height: 440px;">
+  <div class="flex flex-1 flex-col gap-3" style="min-height: 440px;">
     <div class="flex items-center justify-between gap-3">
       <div>
         <span class="kicker">BLUEMAP 3D</span>
