@@ -1,28 +1,15 @@
-// Visual themes for the launcher. Each theme is just a set of the CSS custom
-// properties the whole UI already runs on (--acc* drive every accent, --bg*/
-// --panel*/--hairline drive the glass background), so switching a theme is a
-// pure variable swap — no per-view changes. Applied to :root in App.vue.
-//
-// The "server" theme keeps the existing behaviour: its accent follows the active
-// server's accent_color (per-server branding); the others are fixed palettes.
-
 export interface LauncherTheme {
   id: string
   name: string
-  /** Two-stop gradient shown in the picker swatch. */
+  subtitle: string
   swatch: [string, string]
-  /** Light vs dark surface mode — drives the [data-mode] overrides in main.css. */
   mode?: 'light' | 'dark'
-  /** When true, --acc* come from the active server accent (set in App.vue). */
   followsServerAccent?: boolean
-  /** CSS custom properties applied to :root for this theme. */
   vars: Record<string, string>
 }
 
 export const STORAGE_KEY = 'voidrp_launcher_theme_v1'
 export const DEFAULT_THEME_ID = 'server'
-
-const HAIRLINE = 'rgba(255, 255, 255, 0.08)'
 
 function rgb(hex: string): string {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex)
@@ -31,7 +18,6 @@ function rgb(hex: string): string {
   return `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`
 }
 
-/** Build the --acc* family from four hex stops. */
 function accent(acc: string, acc2: string, soft: string, pale: string): Record<string, string> {
   return {
     '--acc': acc,
@@ -44,14 +30,30 @@ function accent(acc: string, acc2: string, soft: string, pale: string): Record<s
   }
 }
 
-/** Build the background/panel family for a theme's dark base. */
-function surface(bg0: string, bg1: string, panel: string, panelStrong: string): Record<string, string> {
+function darkSurface(
+  bg0: string,
+  bg1: string,
+  panel: string,
+  panelStrong: string,
+  titlebar: string,
+): Record<string, string> {
   return {
     '--bg-0': bg0,
     '--bg-1': bg1,
     '--panel': panel,
     '--panel-strong': panelStrong,
-    '--hairline': HAIRLINE,
+    '--titlebar-bg': titlebar,
+    '--surface-1': 'rgba(255, 255, 255, 0.032)',
+    '--surface-2': 'rgba(255, 255, 255, 0.055)',
+    '--surface-hover': 'rgba(255, 255, 255, 0.085)',
+    '--hairline': 'rgba(255, 255, 255, 0.085)',
+    '--hairline-strong': 'rgba(255, 255, 255, 0.16)',
+    '--text-1': '#f4f6fc',
+    '--text-2': 'rgba(226, 232, 248, 0.72)',
+    '--text-3': 'rgba(186, 198, 224, 0.48)',
+    '--input-bg': 'rgba(6, 9, 18, 0.65)',
+    '--input-border': 'rgba(255, 255, 255, 0.11)',
+    '--select-bg': '#0c1020',
   }
 }
 
@@ -59,62 +61,105 @@ export const LAUNCHER_THEMES: LauncherTheme[] = [
   {
     id: 'server',
     name: 'По серверу',
+    subtitle: 'Акцент выбранного мира',
     swatch: ['#8b5cf6', '#6d55e8'],
     followsServerAccent: true,
-    // Accent injected from the server; only the (default deep-dark) surface here.
-    vars: surface('#030509', '#060a15', 'rgba(10, 14, 27, 0.62)', 'rgba(9, 13, 25, 0.86)'),
+    vars: darkSurface(
+      '#05060b',
+      '#090c17',
+      'rgba(11, 14, 24, 0.76)',
+      'rgba(10, 13, 22, 0.92)',
+      'rgba(7, 9, 16, 0.92)',
+    ),
   },
   {
     id: 'abyss',
     name: 'Абисс',
+    subtitle: 'Глубокий циан',
     swatch: ['#22d3ee', '#0e7490'],
     vars: {
       ...accent('#22d3ee', '#0e7490', '#7ee7f5', '#b8f1fa'),
-      ...surface('#030a0e', '#05121a', 'rgba(8, 20, 28, 0.62)', 'rgba(7, 18, 26, 0.86)'),
+      ...darkSurface(
+        '#030a0f',
+        '#06131c',
+        'rgba(8, 20, 29, 0.76)',
+        'rgba(7, 18, 27, 0.92)',
+        'rgba(5, 13, 20, 0.92)',
+      ),
     },
   },
   {
     id: 'magma',
     name: 'Магма',
+    subtitle: 'Незер-янтарь',
     swatch: ['#f97316', '#b91c1c'],
     vars: {
-      ...accent('#f97316', '#b91c1c', '#fbaf6b', '#fdd7b3'),
-      ...surface('#0a0603', '#140b06', 'rgba(26, 16, 10, 0.62)', 'rgba(22, 13, 8, 0.86)'),
+      ...accent('#f97316', '#c2410c', '#fbaf6b', '#fdd7b3'),
+      ...darkSurface(
+        '#0b0604',
+        '#150b07',
+        'rgba(24, 14, 10, 0.76)',
+        'rgba(20, 12, 8, 0.92)',
+        'rgba(15, 9, 6, 0.92)',
+      ),
     },
   },
   {
     id: 'emerald',
     name: 'Изумруд',
+    subtitle: 'Живой изумруд',
     swatch: ['#10b981', '#047857'],
     vars: {
       ...accent('#10b981', '#047857', '#6ee7b7', '#b2f1d6'),
-      ...surface('#030b08', '#05130d', 'rgba(8, 24, 18, 0.62)', 'rgba(6, 20, 15, 0.86)'),
+      ...darkSurface(
+        '#040b08',
+        '#07150f',
+        'rgba(8, 23, 17, 0.76)',
+        'rgba(7, 19, 14, 0.92)',
+        'rgba(5, 14, 10, 0.92)',
+      ),
     },
   },
   {
     id: 'rose',
     name: 'Роза',
+    subtitle: 'Рубиновый неон',
     swatch: ['#f43f5e', '#9f1239'],
     vars: {
-      ...accent('#f43f5e', '#9f1239', '#fb8fa3', '#fdc4cf'),
-      ...surface('#0a0409', '#140812', 'rgba(26, 10, 20, 0.62)', 'rgba(22, 8, 17, 0.86)'),
+      ...accent('#f43f5e', '#be123c', '#fb8fa3', '#fdc4cf'),
+      ...darkSurface(
+        '#0b0509',
+        '#150912',
+        'rgba(25, 11, 20, 0.76)',
+        'rgba(21, 9, 17, 0.92)',
+        'rgba(16, 7, 13, 0.92)',
+      ),
     },
   },
   {
     id: 'day',
     name: 'Дневная',
+    subtitle: 'Чистый светлый',
     swatch: ['#a5b4fc', '#6d28d9'],
     mode: 'light',
     vars: {
-      // Accent kept darker so accent text stays readable on white surfaces.
-      ...accent('#6d28d9', '#4c1d95', '#7c3aed', '#6d28d9'),
-      // Light surfaces; [data-mode="light"] in main.css inverts the white
-      // text/overlay/border utilities the views use.
-      '--bg-0': '#eef1f7',
-      '--bg-1': '#f6f8fc',
-      '--panel': 'rgba(255, 255, 255, 0.72)',
-      '--panel-strong': 'rgba(255, 255, 255, 0.88)',
-      '--hairline': 'rgba(15, 23, 42, 0.10)',
+      ...accent('#6d28d9', '#4c1d95', '#6d28d9', '#5b21b6'),
+      '--bg-0': '#e9edf5',
+      '--bg-1': '#f4f6fb',
+      '--panel': 'rgba(255, 255, 255, 0.82)',
+      '--panel-strong': 'rgba(255, 255, 255, 0.94)',
+      '--titlebar-bg': 'rgba(241, 244, 250, 0.94)',
+      '--surface-1': 'rgba(15, 23, 42, 0.035)',
+      '--surface-2': 'rgba(15, 23, 42, 0.06)',
+      '--surface-hover': 'rgba(15, 23, 42, 0.095)',
+      '--hairline': 'rgba(15, 23, 42, 0.11)',
+      '--hairline-strong': 'rgba(15, 23, 42, 0.2)',
+      '--text-1': '#0f172a',
+      '--text-2': 'rgba(15, 23, 42, 0.72)',
+      '--text-3': 'rgba(15, 23, 42, 0.5)',
+      '--input-bg': 'rgba(255, 255, 255, 0.9)',
+      '--input-border': 'rgba(15, 23, 42, 0.16)',
+      '--select-bg': '#ffffff',
     },
   },
 ]

@@ -1,15 +1,20 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { SITE_BASE, useLauncherStore } from '../stores/launcher'
 
 const launcher = useLauncherStore()
 const loaded = ref(false)
 const failed = ref(false)
 
-// Use the selected server's own map URL, falling back to the site map.
 const MAP_URL = computed(() => {
   const active = launcher.serverList.find((s) => s.slug === launcher.selectedSlug)
   return active?.mapUrl || `${SITE_BASE}/map/`
+})
+
+// Reset frame state when switching active server
+watch(MAP_URL, () => {
+  loaded.value = false
+  failed.value = false
 })
 
 function onLoad() { loaded.value = true }
@@ -18,56 +23,49 @@ function onLoadFail(_e: unknown, _code: number, _desc: string, _url: string, isM
 }
 
 function openInBrowser() {
-  window.desktopAPI?.openExternal?.(MAP_URL.value)
+  void launcher.openExternal(MAP_URL.value)
 }
 </script>
 
 <template>
-  <div class="flex h-full flex-col gap-3" style="min-height: 420px;">
-
-    <div class="flex items-center justify-between">
-      <p class="text-sm font-semibold text-white/80">Онлайн карта</p>
+  <div class="flex h-full flex-col gap-3" style="min-height: 440px;">
+    <div class="flex items-center justify-between gap-3">
+      <div>
+        <span class="kicker">BLUEMAP 3D</span>
+        <h1 class="font-display text-lg font-extrabold leading-tight t-1">Онлайн-карта мира</h1>
+      </div>
       <button
-        class="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/60 transition hover:bg-white/8 hover:text-white"
+        type="button"
+        class="btn-glass inline-flex items-center gap-1.5 rounded-[11px] px-3.5 py-2 text-xs font-semibold"
         @click="openInBrowser"
       >
-        Открыть в браузере ↗
+        <span>Открыть в браузере</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="13" height="13">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
+        </svg>
       </button>
     </div>
 
-    <!-- map frame -->
-    <div class="relative min-h-0 flex-1 overflow-hidden rounded-[18px] border border-white/10 bg-[#050a16]">
-
-      <!-- loading state -->
-      <div
-        v-if="!loaded && !failed"
-        class="absolute inset-0 flex items-center justify-center"
-      >
+    <div class="on-dark relative min-h-0 flex-1 overflow-hidden rounded-[16px] border border-[var(--hairline)] bg-[#060a14]">
+      <div v-if="!loaded && !failed" class="absolute inset-0 flex items-center justify-center">
         <div class="flex flex-col items-center gap-3">
-          <div class="h-8 w-8 animate-spin rounded-full border-2 border-violet-500/30 border-t-violet-400"></div>
-          <p class="text-xs text-white/40">Загрузка карты...</p>
+          <div class="h-8 w-8 animate-spin rounded-full border-2 border-[rgba(var(--acc-rgb),0.25)] border-t-[var(--acc)]"></div>
+          <p class="font-mono text-xs on-dark-dim">Загрузка 3D-карты…</p>
         </div>
       </div>
 
-      <!-- failed state -->
-      <div
-        v-if="failed"
-        class="absolute inset-0 flex items-center justify-center"
-      >
-        <div class="flex flex-col items-center gap-4 text-center">
-          <p class="text-sm text-white/60">Не удалось встроить карту.</p>
-          <button
-            class="rounded-xl bg-violet-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-violet-500"
-            @click="openInBrowser"
-          >
-            Открыть в браузере
+      <div v-if="failed" class="absolute inset-0 flex items-center justify-center p-6">
+        <div class="flex flex-col items-center gap-3 text-center">
+          <p class="text-sm font-semibold text-white">Не удалось встроить карту в окне.</p>
+          <button type="button" class="btn-acc rounded-[12px] px-5 py-2.5 text-xs font-bold" @click="openInBrowser">
+            Открыть карту в браузере
           </button>
         </div>
       </div>
 
-      <!-- webview -->
       <webview
         v-if="!failed"
+        :key="MAP_URL"
         :src="MAP_URL"
         class="h-full w-full"
         style="height: 100%; width: 100%;"
@@ -76,6 +74,5 @@ function openInBrowser() {
         @did-fail-load="onLoadFail"
       ></webview>
     </div>
-
   </div>
 </template>

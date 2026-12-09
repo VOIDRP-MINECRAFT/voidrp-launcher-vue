@@ -1,6 +1,6 @@
 {
   "name": "voidrp-electron-bridge",
-  "version": "4.0.57",
+  "version": "4.0.58",
   "description": "VoidRP Launcher ",
   "main": "dist-electron/main.js",
   "author": "mironoouv for VoidRP",
@@ -19,6 +19,8 @@
     "build:linux": "npm run build:core:release:linux && npm run build:electron && npm run build:renderer && npx electron-builder --linux --publish never"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@fontsource-variable/unbounded": "^5.2.5",
     "electron-updater": "^6.8.9",
     "pinia": "^3.0.4",

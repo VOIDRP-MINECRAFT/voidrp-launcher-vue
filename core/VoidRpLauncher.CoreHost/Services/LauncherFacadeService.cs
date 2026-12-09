@@ -407,7 +407,9 @@ public sealed class LauncherFacadeService
     {
         try
         {
-            _settingsService.Save(new LauncherUserSettings { MaxRamMb = maxRamMb });
+            var current = _settingsService.Load();
+            current.MaxRamMb = maxRamMb;
+            _settingsService.Save(current);
             return OperationResponseDto.Success(GetState(), "Настройки сохранены.");
         }
         catch (Exception ex)
@@ -422,7 +424,9 @@ public sealed class LauncherFacadeService
     {
         try
         {
-            _settingsService.Save(new LauncherUserSettings { MaxRamMb = 4096 });
+            var current = _settingsService.Load();
+            current.MaxRamMb = 4096;
+            _settingsService.Save(current);
             return OperationResponseDto.Success(GetState(), "Настройки сброшены к значению 4.0 GB.");
         }
         catch (Exception ex)
@@ -457,21 +461,22 @@ public sealed class LauncherFacadeService
         var disabled = new HashSet<string>(settings.DisabledMods, StringComparer.OrdinalIgnoreCase);
 
         var mods = manifest.Files
-            .Where(f => f.Optional)
+            .Where(f => f.Optional || f.Required || f.Path.Replace('\\', '/').TrimStart('/').StartsWith("mods/", StringComparison.OrdinalIgnoreCase))
             .Select(f =>
             {
                 var rel = f.Path.Replace('\\', '/').Trim('/');
                 var display = string.IsNullOrWhiteSpace(f.DisplayName)
                     ? System.IO.Path.GetFileNameWithoutExtension(f.Path)
                     : f.DisplayName;
+                var isRequired = f.Required || !f.Optional;
                 return new ModInfoDto
                 {
                     Path = rel,
                     DisplayName = display,
                     Description = f.Description,
                     Optional = f.Optional,
-                    Required = f.Required,
-                    Enabled = f.Required || !IsModDisabled(f, disabled),
+                    Required = isRequired,
+                    Enabled = isRequired || !IsModDisabled(f, disabled),
                 };
             })
             .ToList();

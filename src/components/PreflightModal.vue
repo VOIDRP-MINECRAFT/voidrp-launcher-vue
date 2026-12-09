@@ -14,10 +14,10 @@ watch(open, (value) => { if (value) mute.value = false })
 const hasCritical = computed(() => warnings.value.some((w) => w.severity === 'critical'))
 const canMute = computed(() => warnings.value.some((w) => w.severity !== 'critical'))
 
-const tone: Record<PreflightWarning['severity'], string> = {
-  critical: 'border-rose-400/25 bg-rose-400/[0.07] text-rose-300',
-  warning: 'border-amber-400/25 bg-amber-400/[0.06] text-amber-300',
-  info: 'border-sky-400/20 bg-sky-400/[0.05] text-sky-300',
+const tone: Record<PreflightWarning['severity'], { box: string; title: string }> = {
+  critical: { box: 'border-rose-500/35 bg-rose-500/10', title: 'text-rose-500' },
+  warning:  { box: 'border-amber-500/35 bg-amber-500/10', title: 'text-amber-500' },
+  info:     { box: 'border-sky-500/35 bg-sky-500/10', title: 'text-sky-500' },
 }
 
 async function runAction(action: CrashAction) {
@@ -35,15 +35,16 @@ async function runAction(action: CrashAction) {
   <Transition name="preflight-fade">
     <div
       v-if="open"
-      class="fixed inset-0 z-[190] flex items-center justify-center p-6"
-      style="background: rgba(4, 6, 12, 0.7); backdrop-filter: blur(6px);"
+      class="fixed inset-x-0 bottom-0 top-[36px] z-[190] flex items-center justify-center p-6"
+      style="background: rgba(4, 6, 12, 0.72); backdrop-filter: blur(8px);"
       @click.self="launcher.closePreflight()"
     >
-      <div class="panel panel--strong panel--edge w-full max-w-[520px] overflow-hidden">
+      <div class="panel panel--strong panel--edge void-corners w-full max-w-[540px] overflow-hidden">
         <div class="px-6 pt-6">
-          <h2 class="text-[17px] font-bold leading-tight text-white">Перед запуском</h2>
-          <p class="mt-1 text-[12px] text-white/45">
-            Лаунчер нашёл то, из-за чего игра может упасть. Лучше исправить сейчас, чем ждать загрузку зря.
+          <span class="kicker">ПРОВЕРКА СИСТЕМЫ</span>
+          <h2 class="font-display mt-1 text-lg font-extrabold leading-tight t-1">Перед запуском</h2>
+          <p class="mt-1 text-xs leading-5 t-2">
+            Лаунчер нашёл проблемы, из-за которых игра может упасть. Лучше исправить их сейчас.
           </p>
         </div>
 
@@ -52,15 +53,16 @@ async function runAction(action: CrashAction) {
             v-for="warning in warnings"
             :key="warning.id"
             class="rounded-[13px] border p-4"
-            :class="tone[warning.severity] ?? tone.warning"
+            :class="(tone[warning.severity] ?? tone.warning).box"
           >
-            <p class="text-[13px] font-semibold">{{ warning.title }}</p>
-            <p class="mt-1 text-[13px] leading-6 text-white/75">{{ warning.message }}</p>
+            <p class="text-[13px] font-bold" :class="(tone[warning.severity] ?? tone.warning).title">{{ warning.title }}</p>
+            <p class="mt-1 text-xs leading-5 t-1">{{ warning.message }}</p>
             <div v-if="warning.actions.length" class="mt-3 flex flex-wrap gap-2">
               <button
                 v-for="action in warning.actions"
                 :key="action.index"
-                class="btn-glass rounded-[11px] px-3.5 py-1.5 text-[12px] font-semibold text-white/85 hover:text-white"
+                type="button"
+                class="btn-glass rounded-[10px] px-3 py-1.5 text-xs font-semibold"
                 @click="runAction(action)"
               >
                 {{ action.label }}
@@ -70,21 +72,19 @@ async function runAction(action: CrashAction) {
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-3 px-6 pb-6 pt-5">
-          <label v-if="canMute" class="flex cursor-pointer items-center gap-2 text-[12px] text-white/50">
+          <label v-if="canMute" class="flex cursor-pointer items-center gap-2 text-xs t-2">
             <input v-model="mute" type="checkbox" class="accent-[var(--acc)]" />
-            Больше не предупреждать об этом
+            Больше не предупреждать
           </label>
           <span v-else></span>
           <div class="flex gap-2">
-            <button
-              class="btn-glass rounded-[12px] px-4 py-2 text-[13px] font-medium text-white/70 hover:text-white"
-              @click="launcher.closePreflight()"
-            >
+            <button type="button" class="btn-glass rounded-[11px] px-4 py-2 text-xs font-semibold" @click="launcher.closePreflight()">
               Отмена
             </button>
             <button
-              class="rounded-[12px] px-4 py-2 text-[13px] font-bold"
-              :class="hasCritical ? 'btn-glass text-white/70 hover:text-white' : 'btn-acc'"
+              type="button"
+              class="rounded-[11px] px-4 py-2 text-xs font-bold"
+              :class="hasCritical ? 'btn-glass' : 'btn-acc'"
               :disabled="launcher.isBusy"
               @click="launcher.playDespitePreflight(mute)"
             >
@@ -98,12 +98,6 @@ async function runAction(action: CrashAction) {
 </template>
 
 <style scoped>
-.preflight-fade-enter-active,
-.preflight-fade-leave-active {
-  transition: opacity 0.18s ease;
-}
-.preflight-fade-enter-from,
-.preflight-fade-leave-to {
-  opacity: 0;
-}
+.preflight-fade-enter-active, .preflight-fade-leave-active { transition: opacity 0.18s ease; }
+.preflight-fade-enter-from, .preflight-fade-leave-to { opacity: 0; }
 </style>

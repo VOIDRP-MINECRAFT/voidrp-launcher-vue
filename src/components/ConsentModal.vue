@@ -2,11 +2,7 @@
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { SITE_BASE, useLauncherStore } from '../stores/launcher'
 
-// Blocks the whole launcher until the current offer and personal data consent are accepted.
-// The documents open in the browser; the optional choice of what is shown publicly is asked here
-// too, so the player doesn't meet a second dialog on the site.
 const launcher = useLauncherStore()
-
 const open = computed(() => launcher.isAuthenticated && Boolean(launcher.consents?.missing?.length))
 
 const offer = ref(false)
@@ -52,7 +48,7 @@ const CATEGORIES = [
 const canSubmit = computed(() => offer.value && personal.value)
 
 function openDoc(path: string) {
-  launcher.openExternal(`${SITE_BASE}${path}`)
+  void launcher.openExternal(`${SITE_BASE}${path}`)
 }
 
 async function submit() {
@@ -79,24 +75,24 @@ async function submit() {
   <Transition name="consent-fade">
     <div
       v-if="open"
-      class="fixed inset-0 z-[260] flex items-center justify-center p-6"
-      style="background: rgba(4, 6, 12, 0.82); backdrop-filter: blur(8px);"
+      class="fixed inset-x-0 bottom-0 top-[36px] z-[260] flex items-center justify-center p-6"
+      style="background: rgba(4, 6, 12, 0.8); backdrop-filter: blur(8px);"
       role="dialog"
       aria-modal="true"
       aria-labelledby="consent-title"
     >
-      <div class="panel panel--strong panel--edge flex max-h-[calc(100vh-48px)] w-full max-w-[600px] flex-col overflow-hidden">
-        <div class="overflow-y-auto px-6 pb-2 pt-6">
-          <p class="text-[12px] font-semibold text-[var(--acc-soft)]">Обновление документов</p>
-          <h2 id="consent-title" class="mt-1 text-[20px] font-bold leading-tight text-white">Мы обновили правила проекта</h2>
-          <p class="mt-1.5 text-[13px] leading-6 text-white/60">
+      <div class="panel panel--strong panel--edge void-corners flex max-h-[calc(100vh-84px)] w-full max-w-[600px] flex-col overflow-hidden">
+        <div class="overflow-y-auto px-6 pb-3 pt-6">
+          <span class="kicker">ОБНОВЛЕНИЕ ДОКУМЕНТОВ</span>
+          <h2 id="consent-title" class="font-display mt-1 text-xl font-extrabold leading-tight t-1">Мы обновили правила проекта</h2>
+          <p class="mt-1.5 text-xs leading-5 t-2">
             Прочитайте, что поменялось, и подтвердите новые условия, чтобы продолжить играть.
           </p>
 
-          <div class="mt-4 rounded-[13px] border border-[rgba(var(--acc-rgb),0.25)] bg-[rgba(var(--acc-rgb),0.07)] p-4">
-            <p class="text-[13px] font-semibold text-white">Что изменилось</p>
+          <div class="mt-4 rounded-[13px] border border-[rgba(var(--acc-rgb),0.3)] bg-[rgba(var(--acc-rgb),0.09)] p-4">
+            <p class="text-xs font-bold t-1">Что изменилось</p>
             <ul class="mt-2 flex flex-col gap-1.5">
-              <li v-for="item in CHANGES" :key="item" class="flex gap-2 text-[12.5px] leading-5 text-white/75">
+              <li v-for="item in CHANGES" :key="item" class="flex gap-2 text-xs leading-5 t-2">
                 <span class="mt-[7px] h-1.5 w-1.5 flex-none rounded-full bg-[var(--acc)]"></span>{{ item }}
               </li>
             </ul>
@@ -105,10 +101,13 @@ async function submit() {
                 v-for="doc in DOCS"
                 :key="doc.path"
                 type="button"
-                class="btn-glass rounded-[10px] px-2.5 py-1 text-[11.5px] font-semibold text-white/80 hover:text-white"
+                class="btn-glass inline-flex items-center gap-1 rounded-[9px] px-2.5 py-1 text-[11px] font-semibold"
                 @click="openDoc(doc.path)"
               >
-                {{ doc.label }} ↗
+                <span>{{ doc.label }}</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="11" height="11">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
+                </svg>
               </button>
             </div>
           </div>
@@ -116,70 +115,62 @@ async function submit() {
           <fieldset
             ref="requiredBox"
             class="mt-4 rounded-[13px] border p-4"
-            :class="tried && !canSubmit ? 'border-rose-400/50' : 'border-white/10'"
+            :class="tried && !canSubmit ? 'border-rose-500/60' : 'border-[var(--hairline-strong)]'"
           >
-            <legend class="px-1.5 text-[12.5px] font-bold text-white">Обязательные согласия</legend>
-            <label class="flex cursor-pointer items-start gap-2.5 text-[13px] leading-5 text-white/80">
+            <legend class="px-1.5 text-xs font-bold t-1">Обязательные согласия</legend>
+            <label class="flex cursor-pointer items-start gap-2.5 text-xs leading-5 t-1">
               <input v-model="offer" type="checkbox" class="mt-0.5 h-4 w-4 flex-none accent-[var(--acc)]" />
               <span>
                 Принимаю условия
-                <a href="#" class="font-semibold text-[var(--acc-pale)] underline underline-offset-2" @click.prevent="openDoc('/offer')">Договора оферты</a>
+                <a href="#" class="font-bold t-acc underline underline-offset-2" @click.prevent="openDoc('/offer')">Договора оферты</a>
               </span>
             </label>
-            <label class="mt-2.5 flex cursor-pointer items-start gap-2.5 text-[13px] leading-5 text-white/80">
+            <label class="mt-2.5 flex cursor-pointer items-start gap-2.5 text-xs leading-5 t-1">
               <input v-model="personal" type="checkbox" class="mt-0.5 h-4 w-4 flex-none accent-[var(--acc)]" />
               <span>
                 Даю
-                <a href="#" class="font-semibold text-[var(--acc-pale)] underline underline-offset-2" @click.prevent="openDoc('/consent')">согласие на обработку персональных данных</a>
+                <a href="#" class="font-bold t-acc underline underline-offset-2" @click.prevent="openDoc('/consent')">согласие на обработку персональных данных</a>
                 и подтверждаю, что ознакомлен(а) с
-                <a href="#" class="font-semibold text-[var(--acc-pale)] underline underline-offset-2" @click.prevent="openDoc('/privacy')">Политикой конфиденциальности</a>
+                <a href="#" class="font-bold t-acc underline underline-offset-2" @click.prevent="openDoc('/privacy')">Политикой конфиденциальности</a>
               </span>
             </label>
-            <p v-if="tried && !canSubmit" class="mt-2.5 text-[12px] text-rose-300" role="alert">Отметьте оба обязательных согласия.</p>
+            <p v-if="tried && !canSubmit" class="mt-2.5 text-xs font-semibold text-rose-500" role="alert">Отметьте оба обязательных согласия.</p>
           </fieldset>
 
-          <fieldset class="mt-4 rounded-[13px] border border-white/10 p-4">
-            <legend class="px-1.5 text-[12.5px] font-bold text-white">Что можно показывать всем (по желанию)</legend>
+          <fieldset class="mt-4 rounded-[13px] border border-[var(--hairline-strong)] p-4">
+            <legend class="px-1.5 text-xs font-bold t-1">Что можно показывать всем (по желанию)</legend>
             <label
               v-for="cat in CATEGORIES"
               :key="cat.key"
               class="mt-2 flex cursor-pointer items-start gap-2.5 rounded-[11px] border p-3 first-of-type:mt-0"
-              :class="distribution[cat.key] ? 'border-[rgba(var(--acc-rgb),0.35)] bg-[rgba(var(--acc-rgb),0.08)]' : 'border-white/[0.06] bg-white/[0.02]'"
+              :class="distribution[cat.key]
+                ? 'border-[rgba(var(--acc-rgb),0.4)] bg-[rgba(var(--acc-rgb),0.1)]'
+                : 'border-[var(--hairline)] bg-[var(--surface-1)]'"
             >
               <input v-model="distribution[cat.key]" type="checkbox" class="mt-0.5 h-4 w-4 flex-none accent-[var(--acc)]" />
               <span class="flex flex-col gap-0.5">
-                <span class="text-[13px] font-semibold text-white">{{ cat.title }}</span>
-                <span class="text-[12px] leading-5 text-white/55">{{ cat.desc }}</span>
+                <span class="text-xs font-bold t-1">{{ cat.title }}</span>
+                <span class="text-[11.5px] leading-5 t-2">{{ cat.desc }}</span>
               </span>
             </label>
-            <p class="mt-2.5 text-[11.5px] leading-5 text-white/45">
-              Без отметки эти сведения не публикуются. Выбор можно изменить в любой момент на сайте в оформлении профиля.
+            <p class="mt-2.5 text-[11px] leading-5 t-3">
+              Без отметки эти сведения не публикуются. Выбор можно изменить в любой момент на сайте.
             </p>
           </fieldset>
 
-          <p v-if="error" class="mt-3 rounded-[11px] border border-rose-400/25 bg-rose-400/[0.07] px-3 py-2 text-[12.5px] text-rose-200" role="alert">{{ error }}</p>
+          <p v-if="error" class="mt-3 rounded-[11px] border border-rose-500/35 bg-rose-500/12 px-3 py-2 text-xs font-medium text-rose-500" role="alert">{{ error }}</p>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] px-6 py-4">
-          <p class="max-w-[280px] text-[11px] leading-4 text-white/40">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--hairline)] px-6 py-4">
+          <p class="max-w-[280px] text-[11px] leading-4 t-3">
             Не согласны — выйдите из аккаунта. Удалить аккаунт можно письмом на support@void-rp.ru.
           </p>
           <div class="flex gap-2">
-            <button
-              type="button"
-              class="btn-glass rounded-[12px] px-4 py-2 text-[13px] font-medium text-white/70 hover:text-white"
-              :disabled="saving"
-              @click="launcher.logout()"
-            >
+            <button type="button" class="btn-glass rounded-[11px] px-4 py-2 text-xs font-semibold" :disabled="saving" @click="launcher.logout()">
               Выйти
             </button>
-            <button
-              type="button"
-              class="btn-acc rounded-[12px] px-4 py-2 text-[13px] font-bold"
-              :disabled="saving"
-              @click="submit"
-            >
-              {{ saving ? 'Сохраняем…' : 'Подтвердить и продолжить' }}
+            <button type="button" class="btn-acc rounded-[11px] px-4 py-2 text-xs font-bold" :disabled="saving" @click="submit">
+              {{ saving ? 'Сохраняем…' : 'Принять и продолжить' }}
             </button>
           </div>
         </div>
@@ -189,12 +180,6 @@ async function submit() {
 </template>
 
 <style scoped>
-.consent-fade-enter-active,
-.consent-fade-leave-active {
-  transition: opacity 0.2s ease;
-}
-.consent-fade-enter-from,
-.consent-fade-leave-to {
-  opacity: 0;
-}
+.consent-fade-enter-active, .consent-fade-leave-active { transition: opacity 0.2s ease; }
+.consent-fade-enter-from, .consent-fade-leave-to { opacity: 0; }
 </style>

@@ -1068,18 +1068,26 @@ export const useLauncherStore = defineStore('launcher', () => {
   }
 
   async function checkShellUpdates() {
-    const desktop = (window as any)?.desktop
+    const desktop = window.desktop
     if (desktop?.checkForShellUpdates) {
-      return desktop.checkForShellUpdates() as Promise<{ ok: boolean; message: string }>
+      const res = await desktop.checkForShellUpdates()
+      if (res) {
+        pushToast(res.ok ? 'info' : 'error', res.ok ? 'Проверка обновлений' : 'Ошибка обновления', res.message || '')
+      }
+      return res
     }
     pushToast('warning', 'Нет доступа', 'Функция доступна только в десктоп-приложении.')
     return null
   }
 
   async function installShellUpdate() {
-    const desktop = (window as any)?.desktop
+    const desktop = window.desktop
     if (desktop?.downloadAndInstallShellUpdate) {
-      return desktop.downloadAndInstallShellUpdate() as Promise<{ ok: boolean; message: string }>
+      const res = await desktop.downloadAndInstallShellUpdate()
+      if (res) {
+        pushToast(res.ok ? 'success' : 'error', res.ok ? 'Обновление лаунчера' : 'Ошибка установки', res.message || '')
+      }
+      return res
     }
     pushToast('warning', 'Нет доступа', 'Функция доступна только в десктоп-приложении.')
     return null

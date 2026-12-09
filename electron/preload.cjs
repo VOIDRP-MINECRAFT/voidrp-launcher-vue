@@ -27,12 +27,36 @@ contextBridge.exposeInMainWorld('desktop', {
     return ipcRenderer.invoke('desktop:get-boot-info')
   },
 
+  getSystemInfo() {
+    return ipcRenderer.invoke('desktop:get-system-info')
+  },
+
   onUpdaterStatus(callback) {
     return subscribe('desktop:updater-status', callback)
   },
 
   onCoreStatus(callback) {
     return subscribe('desktop:core-status', callback)
+  },
+
+  onWinState(callback) {
+    return subscribe('desktop:win-state', callback)
+  },
+
+  winMinimize() {
+    return ipcRenderer.invoke('desktop:win-minimize')
+  },
+
+  winToggleMaximize() {
+    return ipcRenderer.invoke('desktop:win-toggle-maximize')
+  },
+
+  winIsMaximized() {
+    return ipcRenderer.invoke('desktop:win-is-maximized')
+  },
+
+  winClose() {
+    return ipcRenderer.invoke('desktop:win-close')
   },
 
   checkForShellUpdates() {

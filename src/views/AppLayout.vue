@@ -2,60 +2,59 @@
 import { ref, computed, watch } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import { useLauncherStore } from '../stores/launcher'
-import CrashModal from '../components/CrashModal.vue'
 import ThemePicker from '../components/ThemePicker.vue'
+import { primaryPlayerHeadUrl, onPlayerHeadError, onServerIconError } from '../services/skinFallback'
+import { resolveWorldIcon } from '../data/worldVisuals'
+import { playSlotClick, playXpChime } from '../services/launcherSfx'
 
 const launcher = useLauncherStore()
 const route = useRoute()
 
-const avatarLetter = computed(() => (launcher.accountNickname?.[0] ?? '?').toUpperCase())
-
-const avatarSrc = computed(() => launcher.skin?.headPreviewUrl || null)
-const mcHeadsUrl = computed(() =>
-  launcher.accountNickname
-    ? `https://mc-heads.net/avatar/${encodeURIComponent(launcher.accountNickname)}/44`
-    : null
+const avatarUrl = computed(() =>
+  primaryPlayerHeadUrl(launcher.accountNickname, launcher.skin?.headPreviewUrl),
 )
-const avatarFallback = ref(false)
-const avatarGone = ref(false)
-
-watch(avatarSrc, () => { avatarFallback.value = false; avatarGone.value = false })
-
-const effectiveAvatarSrc = computed(() => {
-  if (!avatarFallback.value) return avatarSrc.value || mcHeadsUrl.value
-  return mcHeadsUrl.value
-})
-
-function onAvatarError() {
-  if (!avatarFallback.value && avatarSrc.value) {
-    avatarFallback.value = true
-  } else {
-    avatarGone.value = true
-  }
-}
 
 const activeServer = computed(() =>
   launcher.serverList.find((s) => s.slug === launcher.selectedSlug) ?? null,
 )
-// A feature is enabled unless the active server explicitly disables it.
+const activeServerIcon = computed(() => resolveWorldIcon(activeServer.value))
+
 function feat(key: string) {
   const f = activeServer.value?.features
   return !f || f[key] !== false
 }
 
-// Launch gating — mirror HomeView: block Play when the active server is
-// explicitly offline or under maintenance (unknown/loading status still allows).
 const playOnline = computed(() => activeServer.value?.status?.online ?? null)
 const playMaintenance = computed(() => activeServer.value?.maintenance ?? false)
-// Тех. работы блокируют запуск для всех, кроме админов; офлайн — для всех.
-const maintenanceBlocks = computed(() => playMaintenance.value && !launcher.accountIsAdmin)
+const maintenanceBlocks = computed(
+  () => playMaintenance.value && !launcher.accountIsAdmin && !activeServer.value?.canJoinMaintenance,
+)
 const canPlay = computed(() => !launcher.isBusy && playOnline.value !== false && !maintenanceBlocks.value)
+
 const playLabel = computed(() => {
-  if (launcher.isBusy) return 'Подготовка...'
-  if (playOnline.value === false) return 'Сервер офлайн'
+  if (launcher.isBusy) return 'Подготовка…'
+  if (playOnline.value === false) return 'Офлайн'
   if (maintenanceBlocks.value) return 'Тех. работы'
-  if (playMaintenance.value) return 'Играть · тех. работы'
+  if (playMaintenance.value) return 'Играть (тех.)'
   return 'Играть'
+})
+
+// Live status badge reflecting real state instead of hardcoded "Готов"
+const liveStatus = computed(() => {
+  if (launcher.isBusy) {
+    const pct = Math.round(launcher.progress?.percent || 0)
+    return {
+      label: pct > 0 && pct < 100 ? `Загрузка ${pct}%` : 'Подготовка',
+      tone: 'busy',
+    }
+  }
+  if (playOnline.value === false) {
+    return { label: 'Сервер офлайн', tone: 'off' }
+  }
+  if (playMaintenance.value) {
+    return { label: 'Тех. работы', tone: 'maint' }
+  }
+  return { label: 'Готов к игре', tone: 'ready' }
 })
 
 const rawNavGroups = [
@@ -99,7 +98,6 @@ const rawNavGroups = [
         title: 'Карта', to: '/map', feature: 'map',
         icon: 'M9 6.75V15m6-6v8.25m.503 3.498 4.875-2.437c.381-.19.622-.58.622-1.006V4.82c0-.836-.88-1.38-1.628-1.006l-3.869 1.934c-.317.159-.69.159-1.006 0L9.503 3.252a1.125 1.125 0 0 0-1.006 0L3.622 5.689C3.24 5.88 3 6.27 3 6.695V19.18c0 .836.88 1.38 1.628 1.006l3.869-1.934c.317-.159.69-.159 1.006 0l4.994 2.497c.317.158.69.158 1.006 0z',
       },
-
     ],
   },
   {
@@ -114,15 +112,13 @@ const rawNavGroups = [
         icon: 'M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 0 1 0 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 0 1 0-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
       },
       {
-        title: 'Серверы', to: '/servers',
+        title: 'Все миры', to: '/servers',
         icon: 'M5.25 14.25h13.5m-13.5 0a3 3 0 0 1-3-3m3 3a3 3 0 1 0 0 6h13.5a3 3 0 1 0 0-6m-16.5-3a3 3 0 0 1 3-3h13.5a3 3 0 0 1 3 3m-19.5 0a4.5 4.5 0 0 1 .9-2.7L5.737 5.1a3.375 3.375 0 0 1 2.7-1.35h7.126c1.062 0 2.062.5 2.7 1.35l2.587 3.45a4.5 4.5 0 0 1 .9 2.7m0 0a3 3 0 0 1-3 3m0 3h.008v.008h-.008v-.008zm0-6h.008v.008h-.008v-.008zm-3 6h.008v.008h-.008v-.008zm0-6h.008v.008h-.008v-.008z',
       },
     ],
   },
 ]
 
-// Feature required by each per-server route; direct navigation to a
-// disabled tab (stale route, server switch) shows a notice instead.
 const ROUTE_FEATURES: Record<string, string> = {
   '/nation': 'nations',
   '/leaderboard': 'leaderboards',
@@ -134,7 +130,6 @@ const routeFeatureBlocked = computed(() => {
   return Boolean(feature) && !feat(feature)
 })
 
-// Hide tabs whose feature the active server disables; drop empty groups.
 const navGroups = computed(() =>
   rawNavGroups
     .map((group) => ({
@@ -153,102 +148,133 @@ async function fetchTier(nick: string) {
       const data = await resp.json()
       currentTierLabel.value = data.current_tier_label ?? null
     }
-  } catch { }
+  } catch {
+    /* ignore */
+  }
 }
 
-// Refetch the tier badge on nickname change AND on server switch (per-server
-// progression). Clear first so a server without progression (e.g. anarchy) never
-// shows a stale tier from the previous server.
-// The source is a primitive string on purpose: the state poll replaces the
-// dashboard object every 1.2 s, and a tuple source would be a new array each
-// time — re-firing this watcher, blanking the badge and refetching (flicker).
 watch(
   () => `${launcher.playerStats.minecraftNickname ?? ''}|${launcher.selectedSlug ?? ''}`,
   () => {
     const nick = launcher.playerStats.minecraftNickname
     currentTierLabel.value = null
-    if (nick && feat('progression')) fetchTier(nick)
+    if (nick && feat('progression')) void fetchTier(nick)
   },
-  { immediate: true }
+  { immediate: true },
 )
+
+function onHeaderPlay() {
+  playXpChime()
+  void launcher.requestPlay()
+}
 </script>
 
 <template>
-  <div class="mx-auto flex h-full max-w-[1180px] flex-col gap-3 p-4">
+  <div class="mx-auto flex h-full w-full max-w-[1680px] flex-col gap-2.5 p-3">
 
-    <!-- ── Header ─────────────────────────────────────────────────── -->
-    <header class="panel panel--strong panel--edge px-5 py-4">
-      <div class="flex items-center gap-4">
+    <!-- ── Header (z-30 so ThemePicker always renders cleanly above main) ── -->
+    <header class="panel panel--strong panel--edge relative z-30 px-4 py-3">
+      <div class="flex items-center gap-3.5">
 
         <!-- Avatar -->
-        <div class="avatar-ring relative h-11 w-11 shrink-0 overflow-hidden rounded-[14px]">
+        <RouterLink to="/account" class="avatar-ring relative h-11 w-11 shrink-0 overflow-hidden rounded-[13px] transition hover:scale-105">
           <img
-            v-if="effectiveAvatarSrc && !avatarGone"
-            :src="effectiveAvatarSrc"
+            :src="avatarUrl"
             :alt="launcher.accountNickname"
-            class="h-full w-full object-cover"
-            @error="onAvatarError"
+            class="item-icon h-full w-full object-cover"
+            @error="(e) => onPlayerHeadError(e, launcher.accountNickname)"
           />
-          <div
-            v-else
-            class="flex h-full w-full items-center justify-center bg-gradient-to-br from-violet-500 to-indigo-600 text-base font-bold text-white"
-          >
-            {{ avatarLetter }}
-          </div>
-        </div>
+        </RouterLink>
 
-        <!-- User info -->
+        <!-- Player identity & live state -->
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-1.5">
-            <h1 class="font-display truncate text-[17px] font-bold leading-tight">{{ launcher.accountNickname }}</h1>
+            <h1 class="font-display truncate text-[16px] font-bold leading-tight t-1">
+              {{ launcher.accountNickname }}
+            </h1>
 
             <span
               v-if="launcher.nation.title"
-              class="rounded-full border border-violet-400/25 bg-violet-500/12 px-2 py-0.5 text-[10px] font-medium text-violet-300"
+              class="rounded-md border border-[rgba(var(--acc-rgb),0.3)] bg-[rgba(var(--acc-rgb),0.13)] px-2 py-0.5 font-mono text-[10px] font-bold t-acc"
             >
               {{ launcher.nation.tag ? `[${launcher.nation.tag}]` : launcher.nation.title }}
             </span>
 
             <span
               v-if="currentTierLabel"
-              class="rounded-full border border-indigo-400/25 bg-indigo-500/12 px-2 py-0.5 text-[10px] font-medium text-indigo-300"
+              class="rounded-md border border-[var(--hairline-strong)] bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-semibold t-2"
             >
               {{ currentTierLabel }}
             </span>
 
-            <span class="flex items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
-              <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
-              Готов
+            <span class="status-pill" :class="`is-${liveStatus.tone}`">
+              <span class="status-pill__dot"></span>
+              {{ liveStatus.label }}
             </span>
           </div>
 
-          <p class="mt-0.5 truncate text-[11px] text-white/35">
-            {{ launcher.accountMeta.login }} · {{ launcher.accountMeta.email }}
+          <p class="mt-0.5 truncate text-[11px] t-3">
+            {{ launcher.accountMeta.login }}<template v-if="launcher.accountMeta.email"> · {{ launcher.accountMeta.email }}</template>
           </p>
         </div>
+
+        <!-- Active server quick pill -->
+        <RouterLink
+          v-if="activeServer"
+          to="/servers"
+          class="hidden xl:flex items-center gap-2.5 rounded-[12px] border border-[var(--hairline)] bg-[var(--surface-1)] px-3 py-1.5 transition hover:border-[rgba(var(--acc-rgb),0.45)] hover:bg-[var(--surface-2)]"
+          title="Переключить игровой мир"
+          @click="playSlotClick()"
+        >
+          <img
+            :src="activeServerIcon"
+            :alt="activeServer.name"
+            class="h-6 w-6 rounded-md object-cover"
+            @error="onServerIconError"
+          />
+          <div class="min-w-0 leading-tight">
+            <p class="truncate text-[12px] font-bold t-1">{{ activeServer.name }}</p>
+            <p class="font-mono text-[10px] t-3">
+              MC {{ activeServer.mcVersion || '1.21.1' }}
+              <template v-if="activeServer.status?.online"> · {{ activeServer.status.playersOnline }}/{{ activeServer.status.playersMax }}</template>
+            </p>
+          </div>
+          <span
+            class="mc-ping"
+            :class="playMaintenance ? 'is-maint' : playOnline === false ? 'is-off' : 'is-on'"
+            aria-hidden="true"
+          ><i></i><i></i><i></i><i></i><i></i></span>
+        </RouterLink>
 
         <!-- Actions -->
         <div class="flex shrink-0 items-center gap-2">
           <ThemePicker />
 
           <button
-            class="btn-glass rounded-[14px] px-3.5 py-2 text-sm text-white/60 hover:text-white"
+            type="button"
+            class="btn-glass flex h-9 items-center gap-1.5 rounded-[12px] px-3 text-xs font-semibold t-2 hover:t-1"
+            title="Выйти из аккаунта"
             @click="launcher.logout()"
           >
-            Выйти
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" />
+            </svg>
+            <span class="hidden sm:inline">Выйти</span>
           </button>
 
           <button
-            class="btn-acc flex items-center gap-2 rounded-[14px] px-5 py-2 text-sm font-semibold"
+            type="button"
+            class="btn-play flex h-9 items-center gap-2 rounded-[12px] px-4 text-xs font-extrabold uppercase tracking-wider"
             :disabled="!canPlay"
-            @click="launcher.play()"
+            @click="onHeaderPlay"
           >
             <svg v-if="launcher.isBusy" class="h-3.5 w-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
               <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" />
               <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 0 1 8-8V0C5.373 0 0 5.373 0 12h4z" />
             </svg>
-            <svg v-else-if="playOnline === false || maintenanceBlocks" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="9" /><line x1="8" y1="12" x2="16" y2="12" />
+            <svg v-else-if="playOnline === false || maintenanceBlocks" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <circle cx="12" cy="12" r="9" />
+              <line x1="8" y1="12" x2="16" y2="12" />
             </svg>
             <svg v-else class="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 20 20">
               <path d="M6.3 2.841A1.5 1.5 0 0 0 4 4.11v11.78a1.5 1.5 0 0 0 2.3 1.269l9.344-5.89a1.5 1.5 0 0 0 0-2.538L6.3 2.84z" />
@@ -260,33 +286,35 @@ watch(
       </div>
     </header>
 
-    <!-- ── Progress ────────────────────────────────────────────────── -->
-    <!-- one line: what is happening, how far; the bar runs along the bottom edge -->
+    <!-- ── Live Download / Preparation Strip ─────────────────────── -->
     <section
       v-if="launcher.shouldShowProgress"
-      class="panel panel--strong relative overflow-hidden rounded-[16px] px-4 py-2.5"
+      class="panel panel--strong relative z-20 overflow-hidden rounded-[14px] px-4 py-2.5"
     >
-      <div class="flex items-center gap-3 text-[13px]">
-        <span class="shrink-0 font-semibold text-white/90">{{ launcher.progress.title || 'Подготовка' }}</span>
-        <span class="min-w-0 flex-1 truncate text-white/45">{{ launcher.progress.details || launcher.statusText }}</span>
-        <span class="font-display shrink-0 text-[13px] font-semibold tabular-nums text-white/80">{{ Math.round(launcher.progress.percent) }}%</span>
+      <div class="flex items-center gap-3 text-[12.5px]">
+        <span class="inline-flex h-2 w-2 shrink-0 rounded-full bg-[var(--acc)] shadow-[0_0_8px_var(--acc)] animate-pulse"></span>
+        <span class="shrink-0 font-bold t-1">{{ launcher.progress.title || 'Подготовка' }}</span>
+        <span class="min-w-0 flex-1 truncate font-mono text-[11px] t-3">{{ launcher.progress.details || launcher.statusText }}</span>
+        <span class="font-display shrink-0 text-[12px] font-bold tabular-nums t-acc">
+          {{ Math.round(launcher.progress.percent) }}%
+        </span>
       </div>
-      <div class="absolute inset-x-0 bottom-0 h-[3px] bg-white/5">
+      <div class="absolute inset-x-0 bottom-0 h-[3px] bg-[var(--surface-2)]">
         <div
           class="progress-acc h-full transition-all duration-300"
-          :style="{ width: `${launcher.progress.percent}%` }"
+          :style="{ width: `${Math.min(100, Math.max(0, launcher.progress.percent))}%` }"
         ></div>
       </div>
     </section>
 
-    <!-- ── Body ────────────────────────────────────────────────────── -->
-    <div class="flex min-h-0 flex-1 gap-3">
+    <!-- ── Body ──────────────────────────────────────────────────── -->
+    <div class="flex min-h-0 flex-1 gap-2.5">
 
-      <!-- Sidebar -->
-      <aside class="panel panel--strong flex w-[204px] shrink-0 flex-col p-3">
-        <nav class="flex-1 space-y-4">
+      <!-- Scrollable Sidebar -->
+      <aside class="panel panel--strong flex w-[212px] shrink-0 flex-col p-2.5">
+        <nav class="min-h-0 flex-1 space-y-3.5 overflow-y-auto pr-0.5">
           <div v-for="group in navGroups" :key="group.label">
-            <p class="kicker mb-1.5 px-3 !text-[9px] opacity-60">
+            <p class="kicker mb-1.5 px-2.5 !text-[9px] opacity-75">
               {{ group.label }}
             </p>
 
@@ -295,124 +323,157 @@ watch(
                 v-for="item in group.items"
                 :key="item.to"
                 :to="item.to"
-                class="nav-item relative flex items-center gap-2.5 rounded-[12px] px-3 py-2 text-sm"
+                class="nav-item relative flex items-center gap-2.5 rounded-[11px] px-2.5 py-2 text-[13px] font-medium"
                 :class="{ 'nav-item--active': route.path === item.to }"
+                @click="playSlotClick()"
               >
                 <span class="nav-item__bar" aria-hidden="true"></span>
-
                 <svg
-                  class="nav-item__icon h-[15px] w-[15px] shrink-0"
+                  class="nav-item__icon h-[16px] w-[16px] shrink-0"
                   fill="none"
                   viewBox="0 0 24 24"
-                  stroke-width="1.8"
+                  stroke-width="1.85"
                   stroke="currentColor"
                 >
                   <path stroke-linecap="round" stroke-linejoin="round" :d="item.icon" />
                 </svg>
-
-                {{ item.title }}
+                <span class="truncate">{{ item.title }}</span>
               </RouterLink>
             </div>
           </div>
         </nav>
 
-        <!-- Version footer -->
-        <div class="mt-3 rounded-[14px] border border-white/8 bg-white/[0.03] px-3 py-2.5">
-          <p class="text-[10px] font-medium text-white/30">VoidRP · v{{ launcher.launcherVersionText }}</p>
-          <p class="mt-0.5 line-clamp-2 text-[11px] leading-4 text-white/40" :title="launcher.statusText">{{ launcher.statusText }}</p>
+        <!-- Status footer -->
+        <div class="mt-2.5 shrink-0 rounded-[12px] border border-[var(--hairline)] bg-[var(--surface-1)] px-3 py-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono text-[10px] font-bold t-3">RAM {{ launcher.currentMemoryText || '4.0 GB' }}</span>
+            <span class="font-mono text-[10px] t-3">v{{ launcher.launcherVersionText }}</span>
+          </div>
+          <p class="mt-1 line-clamp-2 text-[11px] leading-4 t-2" :title="launcher.statusText">
+            {{ launcher.statusText || 'Система готова' }}
+          </p>
         </div>
       </aside>
 
       <!-- Main content -->
-      <main class="panel panel--strong min-h-0 flex-1 overflow-hidden">
-        <div class="h-full overflow-auto p-5">
-          <!-- Раздел выключен на активном сервере (прямой переход/смена сервера) -->
+      <main class="panel panel--strong relative z-10 min-h-0 flex-1 overflow-hidden">
+        <div class="h-full overflow-y-auto p-5">
           <div v-if="routeFeatureBlocked" class="flex h-full flex-col items-center justify-center gap-3 text-center">
-            <div class="flex h-14 w-14 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-white/40">
+            <div class="flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--hairline-strong)] bg-[var(--surface-2)] t-3">
               <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                 <circle cx="12" cy="12" r="9.5" />
                 <line x1="5.3" y1="5.3" x2="18.7" y2="18.7" />
               </svg>
             </div>
             <div>
-              <p class="text-lg font-bold text-white">Раздел недоступен</p>
-              <p class="mt-1 max-w-sm text-sm leading-6 text-white/45">
-                На сервере «{{ activeServer?.name || 'VoidRP' }}» этот раздел выключен.
-                Выбери другой сервер или вернись на главную.
+              <p class="font-display text-lg font-bold t-1">Раздел недоступен</p>
+              <p class="mt-1 max-w-sm text-sm leading-6 t-2">
+                На сервере «{{ activeServer?.name || 'VoidRP' }}» этот раздел отключён.
+                Выбери другой мир или вернись на главную.
               </p>
             </div>
             <div class="mt-2 flex gap-2">
-              <RouterLink to="/home" class="btn-acc rounded-[13px] px-5 py-2.5 text-sm font-bold">На главную</RouterLink>
-              <RouterLink to="/servers" class="btn-glass rounded-[13px] px-5 py-2.5 text-sm font-medium text-white/70 hover:text-white">Сменить сервер</RouterLink>
+              <RouterLink to="/home" class="btn-acc rounded-[12px] px-5 py-2.5 text-sm font-bold">На главную</RouterLink>
+              <RouterLink to="/servers" class="btn-glass rounded-[12px] px-5 py-2.5 text-sm font-semibold">Сменить мир</RouterLink>
             </div>
           </div>
 
           <RouterView v-else v-slot="{ Component }">
-            <Transition name="page" mode="out-in">
-              <component :is="Component" :key="route.path" />
-            </Transition>
+            <div :key="route.path" class="page-stage">
+              <component :is="Component" />
+            </div>
           </RouterView>
         </div>
       </main>
 
     </div>
-
-    <!-- Crash advice overlay — shows after a failed game session -->
-    <CrashModal />
   </div>
 </template>
 
 <style scoped>
-/* Аватар: акцентное кольцо со свечением */
 .avatar-ring {
   box-shadow:
-    0 0 0 1px rgba(var(--acc-rgb), 0.45),
-    0 6px 18px rgba(var(--acc-rgb), 0.28);
+    0 0 0 1.5px rgba(var(--acc-rgb), 0.55),
+    0 6px 18px rgba(var(--acc-rgb), 0.25);
 }
 
-/* Пункты навигации */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+}
+.status-pill__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+}
+.status-pill.is-ready {
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.32);
+  color: #10b981;
+}
+.status-pill.is-ready .status-pill__dot { background: #10b981; box-shadow: 0 0 6px #10b981; }
+.status-pill.is-busy {
+  background: rgba(var(--acc-rgb), 0.16);
+  border: 1px solid rgba(var(--acc-rgb), 0.35);
+  color: var(--acc-soft);
+}
+.status-pill.is-busy .status-pill__dot { background: var(--acc); animation: pulse 1.2s infinite; }
+.status-pill.is-maint {
+  background: rgba(245, 158, 11, 0.15);
+  border: 1px solid rgba(245, 158, 11, 0.34);
+  color: #f59e0b;
+}
+.status-pill.is-maint .status-pill__dot { background: #f59e0b; }
+.status-pill.is-off {
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.32);
+  color: #ef4444;
+}
+.status-pill.is-off .status-pill__dot { background: #ef4444; }
+
 .nav-item {
-  color: rgba(255, 255, 255, 0.5);
-  transition: color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+  color: var(--text-2);
+  transition: color 0.15s ease, background 0.15s ease;
 }
 .nav-item:hover {
-  color: rgba(255, 255, 255, 0.88);
-  background: rgba(255, 255, 255, 0.05);
-  transform: translateX(2px);
+  color: var(--text-1);
+  background: var(--surface-2);
 }
-.nav-item__icon {
-  color: rgba(255, 255, 255, 0.35);
-  transition: color 0.16s ease, filter 0.16s ease;
-}
-.nav-item:hover .nav-item__icon { color: rgba(255, 255, 255, 0.65); }
-
 .nav-item__bar {
   position: absolute;
-  left: 0; top: 50%;
-  height: 16px; width: 3px;
-  transform: translateY(-50%) scaleY(0);
-  border-radius: 0 999px 999px 0;
-  background: linear-gradient(180deg, var(--acc-soft), var(--acc));
-  box-shadow: 0 0 10px rgba(var(--acc-rgb), 0.8);
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  left: 0;
+  top: 50%;
+  width: 3px;
+  height: 0;
+  border-radius: 0 4px 4px 0;
+  background: var(--acc);
+  transform: translateY(-50%);
+  transition: height 0.18s ease;
 }
-
 .nav-item--active {
-  color: #fff;
-  background: linear-gradient(90deg, rgba(var(--acc-rgb), 0.18), rgba(var(--acc-rgb), 0.06));
-  box-shadow: inset 0 0 0 1px rgba(var(--acc-rgb), 0.22);
+  color: var(--text-1);
+  font-weight: 700;
+  background: rgba(var(--acc-rgb), 0.16);
+  box-shadow: inset 0 0 0 1px rgba(var(--acc-rgb), 0.32);
 }
-.nav-item--active .nav-item__bar { transform: translateY(-50%) scaleY(1); }
+.nav-item--active .nav-item__bar {
+  height: 18px;
+}
 .nav-item--active .nav-item__icon {
   color: var(--acc-soft);
-  filter: drop-shadow(0 0 6px rgba(var(--acc-rgb), 0.6));
 }
-
-/* Светлая тема: навигация красится хардкод-белым (не через .text-white),
-   поэтому инвертируем её здесь — иначе меню белое на светлом = невидимо. */
-[data-mode="light"] .nav-item { color: rgba(15, 23, 42, 0.55); }
-[data-mode="light"] .nav-item:hover { color: rgba(15, 23, 42, 0.92); background: rgba(15, 23, 42, 0.05); }
-[data-mode="light"] .nav-item__icon { color: rgba(15, 23, 42, 0.42); }
-[data-mode="light"] .nav-item:hover .nav-item__icon { color: rgba(15, 23, 42, 0.7); }
-[data-mode="light"] .nav-item--active { color: rgba(15, 23, 42, 0.95); }
+.page-stage {
+  min-height: 100%;
+  animation: pageIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes pageIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
 </style>

@@ -234,8 +234,10 @@ function resolveCoreExecutablePath(): string {
       ]
     : [
         path.join(process.cwd(), 'build', 'core', rid, exeName),
-        path.join(process.cwd(), 'core', 'VoidRpLauncher.CoreHost', 'bin', 'Debug', `net8.0`, rid, exeName),
-        path.join(process.cwd(), 'core', 'VoidRpLauncher.CoreHost', 'bin', 'Release', `net8.0`, rid, exeName)
+        path.join(process.cwd(), 'core', 'VoidRpLauncher.CoreHost', 'bin', 'Debug', 'net9.0', rid, exeName),
+        path.join(process.cwd(), 'core', 'VoidRpLauncher.CoreHost', 'bin', 'Release', 'net9.0', rid, exeName),
+        path.join(process.cwd(), 'core', 'VoidRpLauncher.CoreHost', 'bin', 'Debug', 'net8.0', rid, exeName),
+        path.join(process.cwd(), 'core', 'VoidRpLauncher.CoreHost', 'bin', 'Release', 'net8.0', rid, exeName)
       ]
 
   for (const candidate of candidates) {
@@ -575,14 +577,15 @@ function createWindow(updateMode = false) {
   mainWindow = new BrowserWindow({
     width: updateMode ? 620 : 1280,
     height: updateMode ? 720 : 860,
-    minWidth: updateMode ? 620 : 1180,
-    minHeight: updateMode ? 720 : 760,
+    minWidth: updateMode ? 620 : 1140,
+    minHeight: updateMode ? 720 : 720,
     resizable: !updateMode,
     maximizable: !updateMode,
     center: true,
-    frame: !updateMode,
+    frame: false,
+    titleBarStyle: 'hidden',
     autoHideMenuBar: true,
-    backgroundColor: '#050608',
+    backgroundColor: '#05060b',
     ...(iconPath ? { icon: iconPath } : {}),
     webPreferences: {
       preload: resolvePreloadPath(),
@@ -594,6 +597,21 @@ function createWindow(updateMode = false) {
       webviewTag: true
     }
   })
+
+  // Any target="_blank" or window.open from the renderer opens in the OS browser instead of a stray Electron window.
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) {
+      void shell.openExternal(url)
+    }
+    return { action: 'deny' }
+  })
+
+  const emitWinState = () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return
+    mainWindow.webContents.send('desktop:win-state', { maximized: mainWindow.isMaximized() })
+  }
+  mainWindow.on('maximize', emitWinState)
+  mainWindow.on('unmaximize', emitWinState)
 
   // Update-mode window renders a dedicated premium updater screen (boot=update)
   // instead of booting the full app — see App.vue / UpdateScreen.vue.
@@ -607,6 +625,7 @@ function createWindow(updateMode = false) {
   mainWindow.webContents.on('did-finish-load', () => {
     emitUpdaterStatus()
     emitCoreStatus()
+    emitWinState()
   })
 
   mainWindow.on('closed', () => {
@@ -888,6 +907,41 @@ function registerIpcHandlers() {
     os: describeSystem(),
     mainLogTail: readMainLogTail()
   }))
+
+  ipcMain.handle('desktop:get-system-info', async () => ({
+    platform: process.platform,
+    totalMemoryMb: Math.round(os.totalmem() / (1024 * 1024)),
+    version: app.getVersion()
+  }))
+
+  ipcMain.handle('desktop:win-minimize', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender) ?? mainWindow
+    win?.minimize()
+  })
+
+  ipcMain.handle('desktop:win-toggle-maximize', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender) ?? mainWindow
+    if (!win) return false
+    if (win.isMaximized()) {
+      win.unmaximize()
+      return false
+    }
+    if (win.isMaximizable()) {
+      win.maximize()
+      return true
+    }
+    return false
+  })
+
+  ipcMain.handle('desktop:win-is-maximized', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender) ?? mainWindow
+    return win ? win.isMaximized() : false
+  })
+
+  ipcMain.handle('desktop:win-close', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender) ?? mainWindow
+    win?.close()
+  })
 
   ipcMain.handle('desktop:open-external', async (_event, url?: string) => {
     if (!url) return false

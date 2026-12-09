@@ -11,8 +11,7 @@ const nationImage = computed(() => launcher.nation.bannerUrl || launcher.nation.
 const nationIcon = computed(() => launcher.nation.iconUrl || launcher.nation.iconPreviewUrl || '')
 const nationColor = computed(() => {
   const c = launcher.nation.accentColor
-  // A white/near-white nation colour would vanish as a tint; fall back to the theme accent.
-  return c && !/^#?f{3,6}$/i.test(c) ? c : 'rgb(var(--acc-rgb))'
+  return c && !/^#?f{3,6}$/i.test(c) ? c : 'var(--acc)'
 })
 
 function fmt(value: number | string | null | undefined) {
@@ -46,62 +45,67 @@ const mySlots = computed(() => [
 </script>
 
 <template>
-  <div class="space-y-3">
+  <div class="space-y-3.5">
     <template v-if="hasNation">
-      <!-- ── Banner ─────────────────────────────────────────────── -->
+      <!-- Banner (always dark contrast via .on-dark) -->
       <section
-        class="nation-hero relative overflow-hidden rounded-[24px] border border-white/10"
-        :style="{ '--nation': nationColor, ...(nationImage ? { backgroundImage: `linear-gradient(90deg, rgba(4,6,15,.88) 0%, rgba(4,6,15,.55) 55%, rgba(4,6,15,.2) 100%), url(${nationImage})` } : {}) }"
+        class="nation-hero on-dark void-corners relative overflow-hidden rounded-[22px] border border-white/12"
+        :style="{
+          '--nation': nationColor,
+          ...(nationImage
+            ? { backgroundImage: `linear-gradient(90deg, rgba(6,8,18,.92) 0%, rgba(6,8,18,.68) 58%, rgba(6,8,18,.3) 100%), url(${nationImage})` }
+            : {}),
+        }"
       >
-        <!-- the tag, set huge behind the name: the nation's mark on its own page -->
         <span v-if="launcher.nation.tag && !nationImage" class="nation-mark font-display" aria-hidden="true">{{ launcher.nation.tag }}</span>
 
-        <div class="relative flex items-center gap-5 p-6">
-          <div class="nation-emblem grid h-[76px] w-[76px] shrink-0 place-items-center overflow-hidden rounded-[20px]">
+        <div class="relative flex flex-wrap items-center gap-5 p-6">
+          <div class="nation-emblem grid h-[74px] w-[74px] shrink-0 place-items-center overflow-hidden rounded-[18px]">
             <img v-if="nationIcon" :src="nationIcon" alt="" class="h-full w-full object-cover" />
-            <ItemIcon v-else name="bell" :size="48" />
+            <ItemIcon v-else name="bell" :size="44" />
           </div>
           <div class="min-w-0 flex-1">
-            <h1 class="font-display truncate text-[34px] font-bold leading-[1.05] text-white">{{ launcher.nation.title }}</h1>
-            <div class="mt-2.5 flex flex-wrap items-center gap-2 text-[13px]">
-              <span v-if="launcher.nation.tag" class="tag-chip rounded-full px-2.5 py-0.5 font-semibold text-white">{{ launcher.nation.tag }}</span>
-              <span class="text-white/70">{{ nationRoleLabel(launcher.nation.role) }}</span>
-              <span v-if="launcher.nation.allianceTitle" class="text-white/50">
+            <span class="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/60">ГОСУДАРСТВО</span>
+            <h1 class="font-display mt-0.5 truncate text-[32px] font-extrabold leading-[1.06] text-white">{{ launcher.nation.title }}</h1>
+            <div class="mt-2.5 flex flex-wrap items-center gap-2 text-[12.5px]">
+              <span v-if="launcher.nation.tag" class="tag-chip rounded-full px-2.5 py-0.5 font-mono font-bold text-white">{{ launcher.nation.tag }}</span>
+              <span class="on-dark-muted font-medium">{{ nationRoleLabel(launcher.nation.role) }}</span>
+              <span v-if="launcher.nation.allianceTitle" class="on-dark-dim">
                 · альянс {{ launcher.nation.allianceTitle }}{{ launcher.nation.allianceTag ? ` [${launcher.nation.allianceTag}]` : '' }}
               </span>
             </div>
           </div>
           <div class="shrink-0 text-right">
-            <p class="text-[12px] text-white/50">Казна</p>
+            <p class="font-mono text-[10.5px] uppercase tracking-wider on-dark-dim">Казна</p>
             <div class="mt-1 flex items-center justify-end gap-2">
-              <ItemIcon name="emerald" :size="32" />
-              <span class="font-display text-[28px] font-bold leading-none text-white">{{ fmt(launcher.nationStats.treasuryBalance) }}</span>
+              <ItemIcon name="emerald" :size="30" />
+              <span class="font-display text-[26px] font-extrabold leading-none text-white">{{ fmt(launcher.nationStats.treasuryBalance) }}</span>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- ── Nation numbers ─────────────────────────────────────── -->
-      <div class="grid grid-cols-4 gap-2.5">
+      <!-- Nation numbers -->
+      <div class="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         <StatSlot v-for="s in nationSlots" :key="s.label" :icon="s.icon" :value="s.value" :label="s.label" />
       </div>
 
-      <!-- ── Personal + Activity ────────────────────────────────── -->
-      <div class="grid grid-cols-12 gap-3">
-        <section class="col-span-7 rounded-[20px] border border-white/10 bg-white/[0.035] p-4">
-          <div class="flex items-baseline justify-between gap-3">
-            <h2 class="font-display text-[17px] font-semibold text-white">Твой вклад</h2>
-            <span class="text-[12px] text-white/40">последний раз в игре {{ fmtDate(launcher.playerStats.lastSeenAt) }}</span>
+      <!-- Personal contribution + Activity feed -->
+      <div class="grid gap-3 lg:grid-cols-12">
+        <section class="v-card p-4 lg:col-span-7">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 class="font-display text-[16px] font-bold t-1">Твой вклад</h2>
+            <span class="font-mono text-[11px] t-3">в игре {{ fmtDate(launcher.playerStats.lastSeenAt) }}</span>
           </div>
-          <div class="mt-3 grid grid-cols-2 gap-2">
+          <div class="mt-3 grid gap-2 sm:grid-cols-2">
             <StatSlot v-for="s in mySlots" :key="s.label" :icon="s.icon" :value="s.value" :label="s.label" />
           </div>
         </section>
 
-        <section class="col-span-5 rounded-[20px] border border-white/10 bg-white/[0.035] p-4">
-          <h2 class="font-display text-[17px] font-semibold text-white">Последние события</h2>
+        <section class="v-card p-4 lg:col-span-5">
+          <h2 class="font-display text-[16px] font-bold t-1">Последние события</h2>
 
-          <p v-if="!launcher.recentActivity.length" class="mt-4 text-[13px] leading-6 text-white/45">
+          <p v-if="!launcher.recentActivity.length" class="mt-4 text-xs leading-6 t-3">
             Пока тихо. Здесь появятся вступления, взносы в казну и решения государства.
           </p>
 
@@ -111,22 +115,23 @@ const mySlots = computed(() => [
               :key="`${item.eventType}_${item.createdAt}`"
               class="relative pb-3.5 pl-5 last:pb-0"
             >
-              <p class="text-[13px] font-medium leading-5 text-white/85">{{ item.message || item.eventType }}</p>
-              <p class="mt-0.5 text-[11px] text-white/35">{{ fmtDate(item.createdAt) }}</p>
+              <p class="text-[12.5px] font-semibold leading-5 t-1">{{ item.message || item.eventType }}</p>
+              <p class="mt-0.5 font-mono text-[10.5px] t-3">{{ fmtDate(item.createdAt) }}</p>
             </li>
           </ol>
         </section>
       </div>
     </template>
 
-    <!-- ── No nation ──────────────────────────────────────────── -->
-    <section v-else class="nation-hero relative overflow-hidden rounded-[24px] border border-white/10 p-7" :style="{ '--nation': 'rgb(var(--acc-rgb))' }">
+    <!-- No nation -->
+    <section v-else class="v-card void-corners p-7">
       <div class="flex items-center gap-5">
-        <div class="mc-slot h-[76px] w-[76px] shrink-0"><ItemIcon name="bell" :size="48" /></div>
+        <div class="mc-slot h-[72px] w-[72px] shrink-0"><ItemIcon name="bell" :size="44" /></div>
         <div>
-          <h1 class="font-display text-[26px] font-bold text-white">Ты пока не в государстве</h1>
-          <p class="mt-2 max-w-[560px] text-sm leading-6 text-white/55">
-            Вступи в государство или создай своё на сайте. Здесь появятся казна, территория, престиж, твоя роль и лента событий.
+          <span class="kicker">ПОЛИТИКА МИРА</span>
+          <h1 class="font-display mt-1 text-[24px] font-extrabold t-1">Ты пока не в государстве</h1>
+          <p class="mt-1.5 max-w-[540px] text-sm leading-6 t-2">
+            Вступи в государство или создай своё на сайте — здесь появятся казна, территория, престиж, твоя роль и лента событий.
           </p>
         </div>
       </div>
@@ -136,34 +141,33 @@ const mySlots = computed(() => [
 
 <style scoped>
 .nation-hero {
-  background-color: rgba(255, 255, 255, 0.02);
+  background-color: #090c18;
   background-image:
-    radial-gradient(ellipse 55% 140% at 0% 50%, color-mix(in srgb, var(--nation) 34%, transparent), transparent 70%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.01));
+    radial-gradient(ellipse 55% 140% at 0% 50%, color-mix(in srgb, var(--nation) 36%, transparent), transparent 70%),
+    linear-gradient(180deg, #121528, #080a14);
   background-size: cover;
   background-position: center;
 }
 .nation-mark {
   position: absolute;
-  right: -0.06em;
-  bottom: -0.32em;
-  font-size: 150px;
+  right: -0.05em;
+  bottom: -0.3em;
+  font-size: 140px;
   font-weight: 800;
   line-height: 1;
   white-space: nowrap;
-  color: color-mix(in srgb, var(--nation) 22%, transparent);
+  color: color-mix(in srgb, var(--nation) 24%, transparent);
   pointer-events: none;
   user-select: none;
 }
 .nation-emblem {
-  background: color-mix(in srgb, var(--nation) 26%, rgba(0, 0, 0, 0.35));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nation) 50%, transparent), 0 14px 30px rgba(0, 0, 0, 0.35);
+  background: color-mix(in srgb, var(--nation) 26%, rgba(0, 0, 0, 0.4));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nation) 52%, transparent), 0 14px 28px rgba(0, 0, 0, 0.38);
 }
 .tag-chip {
-  background: color-mix(in srgb, var(--nation) 28%, rgba(0, 0, 0, 0.3));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nation) 50%, transparent);
+  background: color-mix(in srgb, var(--nation) 30%, rgba(0, 0, 0, 0.35));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nation) 55%, transparent);
 }
-/* a thin rail with a dot per event */
 .event-rail li::before {
   content: '';
   position: absolute;
@@ -172,7 +176,7 @@ const mySlots = computed(() => [
   width: 7px;
   height: 7px;
   border-radius: 2px;
-  background: rgb(var(--acc-rgb));
+  background: var(--acc);
 }
 .event-rail li:not(:last-child)::after {
   content: '';
@@ -181,7 +185,6 @@ const mySlots = computed(() => [
   top: 18px;
   bottom: 2px;
   width: 1px;
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--hairline-strong);
 }
-:global([data-mode="light"]) .event-rail li:not(:last-child)::after { background: rgba(15, 23, 42, 0.14); }
 </style>
