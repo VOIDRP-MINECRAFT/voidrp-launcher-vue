@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useLauncherStore, type GameServer } from '../stores/launcher'
-import { resolveWorldAccent, resolveWorldBanner, resolveWorldIcon, resolveWorldTag } from '../data/worldVisuals'
+import { resolveWorldAccent, resolveWorldBanner, resolveWorldHero, resolveWorldIcon, resolveWorldTag } from '../data/worldVisuals'
 import { onServerIconError } from '../services/skinFallback'
 import { playSlotClick, playXpChime } from '../services/launcherSfx'
 
@@ -80,10 +80,10 @@ function goHome() {
         </button>
       </div>
 
-      <!-- Grid -->
-      <div class="min-h-0 flex-1 overflow-y-auto pr-1">
-        <div v-if="loading" class="grid gap-3 md:grid-cols-2">
-          <div v-for="n in 4" :key="n" class="h-[168px] animate-pulse rounded-[18px] border border-[var(--hairline)] bg-[var(--surface-1)]" />
+      <!-- Grid (p-2 -m-2 prevents overflow-y-auto from clipping active ring/glow and hover lift) -->
+      <div class="min-h-0 flex-1 overflow-y-auto p-2 -m-2">
+        <div v-if="loading" class="grid gap-3.5 md:grid-cols-2">
+          <div v-for="n in 4" :key="n" class="h-[178px] animate-pulse rounded-[18px] border border-[var(--hairline)] bg-[var(--surface-1)]" />
         </div>
 
         <div v-else-if="!servers.length" class="flex h-52 items-center justify-center rounded-[18px] border border-[var(--hairline)] bg-[var(--surface-1)] p-8 text-center text-sm t-2">
@@ -106,7 +106,16 @@ function goHome() {
               class="srv-card__bg absolute inset-0 bg-cover bg-center transition-transform duration-500 group-hover:scale-105"
               :style="{ backgroundImage: `url(${resolveWorldBanner(s)})` }"
             />
-            <div class="absolute inset-0 bg-gradient-to-r from-[#070912]/95 via-[#070912]/80 to-[#070912]/45" />
+            <div class="absolute inset-0 bg-gradient-to-r from-[#070912]/96 via-[#070912]/84 to-[#070912]/35" />
+
+            <!-- Mini 3D Hero Guardian on the right (masked bottom, unclipped top/sides) -->
+            <img
+              v-if="resolveWorldHero(s)"
+              :src="resolveWorldHero(s)!"
+              alt=""
+              class="srv-card__hero pointer-events-none select-none"
+              aria-hidden="true"
+            />
 
             <!-- Content -->
             <div class="relative z-10 flex h-full flex-col justify-between p-4">
@@ -117,7 +126,7 @@ function goHome() {
                     :src="resolveWorldIcon(s)"
                     :alt="s.name"
                     class="h-12 w-12 shrink-0 rounded-[13px] border border-white/15 bg-[#0b1020] object-cover shadow-lg"
-                    @error="onServerIconError"
+                    @error="(e) => onServerIconError(e, s)"
                   />
                   <div class="min-w-0">
                     <span class="font-mono text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/65">
@@ -207,17 +216,36 @@ function goHome() {
 
 <style scoped>
 .srv-card {
-  min-height: 174px;
+  min-height: 180px;
   border-color: rgba(255, 255, 255, 0.11);
   background: #080a12;
   cursor: pointer;
 }
 .srv-card:hover {
-  border-color: rgba(255, 255, 255, 0.26);
+  border-color: rgba(255, 255, 255, 0.28);
   transform: translateY(-2px);
 }
 .srv-card.is-picked {
   border-color: var(--srv-acc, var(--acc));
-  box-shadow: 0 0 0 1px var(--srv-acc, var(--acc)), 0 16px 38px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 0 0 1px var(--srv-acc, var(--acc)), 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+.srv-card__hero {
+  position: absolute;
+  right: 4px;
+  bottom: -14px;
+  height: 156px;
+  width: auto;
+  z-index: 2;
+  opacity: 0.34;
+  object-fit: contain;
+  object-position: bottom center;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 68%, transparent 98%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 68%, transparent 98%);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+}
+.srv-card:hover .srv-card__hero,
+.srv-card.is-picked .srv-card__hero {
+  opacity: 0.56;
+  transform: translate3d(-3px, -4px, 0) scale(1.03);
 }
 </style>

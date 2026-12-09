@@ -227,10 +227,11 @@ function onHeaderPlay() {
           @click="playSlotClick()"
         >
           <img
+            :key="activeServerIcon"
             :src="activeServerIcon"
             :alt="activeServer.name"
             class="h-6 w-6 rounded-md object-cover"
-            @error="onServerIconError"
+            @error="(e) => onServerIconError(e, activeServer)"
           />
           <div class="min-w-0 leading-tight">
             <p class="truncate text-[12px] font-bold t-1">{{ activeServer.name }}</p>

@@ -11,24 +11,28 @@ export const WORLD_PRESETS: Record<string, WorldVisualPreset> = {
     accent: '#8b5cf6',
     banner: './worlds/evolution.webp',
     hero: './worlds/hero-evolution.webp',
+    icon: './worlds/evolution-icon.webp',
     tag: 'ТЕХНО-МАГИЯ · RPG',
   },
   evolution: {
     accent: '#8b5cf6',
     banner: './worlds/evolution.webp',
     hero: './worlds/hero-evolution.webp',
+    icon: './worlds/evolution-icon.webp',
     tag: 'ТЕХНО-МАГИЯ · RPG',
   },
   vexvol: {
     accent: '#38bdf8',
     banner: './worlds/vexvol.webp',
     hero: './worlds/hero-vexvol.webp',
+    icon: './worlds/vexvol-icon.webp',
     tag: 'ПАРТНЁРСКИЙ МИР',
   },
   royale: {
     accent: '#f97316',
     banner: './worlds/royale.webp',
     hero: './worlds/hero-royale.webp',
+    icon: './worlds/royale-icon.webp',
     tag: 'КОРОЛЕВСКАЯ БИТВА',
   },
   build: {
@@ -78,6 +82,10 @@ export function resolveWorldHero(server?: ServerLike | null): string | null {
 
 export function resolveWorldIcon(server?: ServerLike | null): string {
   return server?.iconUrl || matchPreset(server)?.icon || './logo.jpg'
+}
+
+export function resolveWorldFallbackIcon(server?: ServerLike | null): string {
+  return matchPreset(server)?.icon || './logo.jpg'
 }
 
 export function resolveWorldTag(server?: ServerLike | null): string {

@@ -14,6 +14,9 @@ const servers = computed<GameServer[]>(() => launcher.serverList)
 const activeServer = computed(
   () => servers.value.find((s) => s.slug === launcher.selectedSlug) ?? servers.value.find((s) => s.isDefault) ?? servers.value[0] ?? null,
 )
+const stageServers = computed<GameServer[]>(() =>
+  servers.value.length ? servers.value : (activeServer.value ? [activeServer.value] : []),
+)
 
 const bannerUrl = computed(() => resolveWorldBanner(activeServer.value))
 const heroUrl = computed(() => resolveWorldHero(activeServer.value))
@@ -109,19 +112,26 @@ function openGameFolder() {
     @mousemove="onStageMove"
     @mouseleave="onStageLeave"
   >
-    <!-- Layer 1: Background artwork with gentle parallax -->
-    <Transition name="bg">
-      <div
-        :key="activeServer?.slug || 'none'"
-        class="home-stage__bg-wrap absolute inset-0"
-        :style="{ transform: `translate3d(${(-parallax.x * 14).toFixed(1)}px, ${(-parallax.y * 10).toFixed(1)}px, 0) scale(1.06)` }"
-      >
+    <!-- Layer 1: Pre-decoded stacked background artworks with smooth parallax & crossfade -->
+    <div
+      class="home-stage__bg-wrap absolute inset-0"
+      :style="{ transform: `translate3d(${(-parallax.x * 14).toFixed(1)}px, ${(-parallax.y * 10).toFixed(1)}px, 0) scale(1.06)` }"
+    >
+      <template v-if="stageServers.length">
         <div
-          class="h-full w-full bg-cover bg-center"
-          :style="{ backgroundImage: `url(${bannerUrl})` }"
+          v-for="s in stageServers"
+          :key="s.slug"
+          class="home-stage__bg-layer"
+          :class="{ 'is-active': activeServer?.slug === s.slug }"
+          :style="{ backgroundImage: `url(${resolveWorldBanner(s)})` }"
         />
-      </div>
-    </Transition>
+      </template>
+      <div
+        v-else
+        class="home-stage__bg-layer is-active"
+        :style="{ backgroundImage: `url(${bannerUrl})` }"
+      />
+    </div>
 
     <!-- Layer 2: Cinematic grading + voxel grid + accent portal aura -->
     <div class="absolute inset-0 bg-gradient-to-r from-[#05070f]/95 via-[#060914]/65 to-[#05070f]/30" />
@@ -145,22 +155,38 @@ function openGameFolder() {
       />
     </div>
 
-    <!-- Layer 4: 3D Voxel Hero Guardian anchored DEEP behind the dock with soft bottom fade mask -->
+    <!-- Layer 4: Pre-decoded stacked 3D Voxel Hero Guardians (no Vue Transition deadlock, unclipped 360° glow) -->
     <div
       class="home-hero-anchor pointer-events-none select-none"
       :style="{ transform: `translate3d(${(parallax.x * 16).toFixed(1)}px, ${(parallax.y * 8).toFixed(1)}px, 0)` }"
       aria-hidden="true"
     >
       <div class="home-hero-aura" />
-      <Transition name="hero">
-        <img
-          v-if="heroUrl"
-          :key="heroUrl"
-          :src="heroUrl"
-          alt=""
-          class="home-hero"
-        />
-      </Transition>
+      <div class="home-hero-float">
+        <template v-if="stageServers.length">
+          <div
+            v-for="s in stageServers"
+            :key="s.slug"
+            class="home-hero-slot"
+            :class="{ 'is-active': activeServer?.slug === s.slug }"
+            :style="{ '--slot-acc': resolveWorldAccent(s) }"
+          >
+            <img
+              v-if="resolveWorldHero(s)"
+              :src="resolveWorldHero(s)!"
+              alt=""
+              class="home-hero-img"
+            />
+          </div>
+        </template>
+        <div
+          v-else-if="heroUrl"
+          class="home-hero-slot is-active"
+          :style="{ '--slot-acc': worldAccent }"
+        >
+          <img :src="heroUrl" alt="" class="home-hero-img" />
+        </div>
+      </div>
     </div>
 
     <!-- Layer 5: Foreground Interactive Content (z-10, always above hero's masked bottom edge) -->
@@ -183,7 +209,7 @@ function openGameFolder() {
                 :src="resolveWorldIcon(s)"
                 :alt="s.name"
                 class="h-6 w-6 shrink-0 rounded-md object-cover"
-                @error="onServerIconError"
+                @error="(e) => onServerIconError(e, s)"
               />
               <span class="max-w-[132px] truncate text-xs font-bold">{{ s.name }}</span>
               <svg
@@ -206,7 +232,7 @@ function openGameFolder() {
             :style="{ '--t-acc': worldAccent }"
             @click="playSlotClick()"
           >
-            <img :src="iconUrl" :alt="activeServer?.name || 'VoidRP'" class="h-6 w-6 shrink-0 rounded-md object-cover" @error="onServerIconError" />
+            <img :src="iconUrl" :alt="activeServer?.name || 'VoidRP'" class="h-6 w-6 shrink-0 rounded-md object-cover" @error="(e) => onServerIconError(e, activeServer)" />
             <span class="text-xs font-bold">{{ activeServer?.name || 'VoidRP' }}</span>
             <span class="font-mono text-[10px] opacity-65">· миры</span>
           </RouterLink>
@@ -251,70 +277,68 @@ function openGameFolder() {
 
       <!-- Bottom Game Identity & Tactical Launch Dock -->
       <div class="mt-auto pt-8">
-        <Transition name="identity" mode="out-in">
-          <div :key="activeServer?.slug || 'none'" class="max-w-[640px]">
-            <!-- World tag + Live ping pill -->
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/50 px-3 py-1 font-mono text-[10.5px] font-bold uppercase tracking-[0.16em] text-white/90 backdrop-blur-md">
-                <span class="h-1.5 w-1.5 rounded-full" :style="{ background: worldAccent, boxShadow: `0 0 8px ${worldAccent}` }" />
-                {{ worldTag }}
-              </span>
+        <div :key="activeServer?.slug || 'none'" class="home-identity max-w-[640px]">
+          <!-- World tag + Live ping pill -->
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/50 px-3 py-1 font-mono text-[10.5px] font-bold uppercase tracking-[0.16em] text-white/90 backdrop-blur-md">
+              <span class="h-1.5 w-1.5 rounded-full" :style="{ background: worldAccent, boxShadow: `0 0 8px ${worldAccent}` }" />
+              {{ worldTag }}
+            </span>
 
-              <span
-                v-if="online !== null || maintenance"
-                class="inline-flex items-center gap-2 rounded-full border px-3 py-1 font-mono text-[11px] font-bold backdrop-blur-md"
-                :class="maintenance
-                  ? 'border-amber-400/35 bg-amber-500/15 text-amber-200'
-                  : online
-                    ? 'border-emerald-400/35 bg-emerald-500/15 text-emerald-200'
-                    : 'border-rose-400/35 bg-rose-500/15 text-rose-200'"
-              >
-                <span class="mc-ping on-dark" :class="maintenance ? 'is-maint' : online ? 'is-on' : 'is-off'"><i></i><i></i><i></i><i></i><i></i></span>
-                <template v-if="maintenance">Тех. работы</template>
-                <template v-else-if="online">{{ activeServer?.status?.playersOnline }} / {{ activeServer?.status?.playersMax }} онлайн</template>
-                <template v-else>Сервер офлайн</template>
-              </span>
-            </div>
-
-            <!-- Icon + Title -->
-            <div class="mt-4 flex items-center gap-4">
-              <div class="h-[68px] w-[68px] shrink-0 overflow-hidden rounded-[18px] border border-white/20 bg-[#0b1020] shadow-2xl">
-                <img :src="iconUrl" :alt="activeServer?.name || 'VoidRP'" class="h-full w-full object-cover" @error="onServerIconError" />
-              </div>
-              <div class="min-w-0">
-                <h1 class="font-display text-[32px] font-extrabold leading-none text-white drop-shadow-lg xl:text-[40px]">
-                  {{ activeServer?.name || 'VoidRP' }}
-                </h1>
-                <div class="mt-2.5 flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
-                  <span v-if="activeServer?.mcVersion" class="rounded-md border border-white/14 bg-black/45 px-2 py-0.5 font-semibold text-white/88">
-                    MC {{ activeServer.mcVersion }}
-                  </span>
-                  <span v-if="activeServer?.loader" class="rounded-md border border-white/14 bg-black/45 px-2 py-0.5 uppercase text-white/75">
-                    {{ activeServer.loader }}
-                  </span>
-                  <button
-                    type="button"
-                    class="inline-flex items-center gap-1.5 rounded-md border border-white/14 bg-black/45 px-2.5 py-0.5 text-white/80 transition hover:border-white/35 hover:text-white"
-                    title="Скопировать IP сервера"
-                    @click="copyIp"
-                  >
-                    <span>{{ copiedIp ? 'IP скопирован!' : serverAddress }}</span>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="11" height="11">
-                      <rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <p v-if="activeServer?.description" class="mt-3.5 max-w-[540px] text-[13.5px] leading-6 on-dark-muted">
-              {{ activeServer.description }}
-            </p>
+            <span
+              v-if="online !== null || maintenance"
+              class="inline-flex items-center gap-2 rounded-full border px-3 py-1 font-mono text-[11px] font-bold backdrop-blur-md"
+              :class="maintenance
+                ? 'border-amber-400/35 bg-amber-500/15 text-amber-200'
+                : online
+                  ? 'border-emerald-400/35 bg-emerald-500/15 text-emerald-200'
+                  : 'border-rose-400/35 bg-rose-500/15 text-rose-200'"
+            >
+              <span class="mc-ping on-dark" :class="maintenance ? 'is-maint' : online ? 'is-on' : 'is-off'"><i></i><i></i><i></i><i></i><i></i></span>
+              <template v-if="maintenance">Тех. работы</template>
+              <template v-else-if="online">{{ activeServer?.status?.playersOnline }} / {{ activeServer?.status?.playersMax }} онлайн</template>
+              <template v-else>Сервер офлайн</template>
+            </span>
           </div>
-        </Transition>
 
-        <!-- Tactical Launch Dock (z-10 sits cleanly ABOVE hero's masked base) -->
-        <div class="home-dock void-corners mt-6 overflow-hidden rounded-[20px] p-3.5">
+          <!-- Icon + Title -->
+          <div class="mt-4 flex items-center gap-4">
+            <div class="h-[68px] w-[68px] shrink-0 overflow-hidden rounded-[18px] border border-white/20 bg-[#0b1020] shadow-2xl">
+              <img :key="iconUrl" :src="iconUrl" :alt="activeServer?.name || 'VoidRP'" class="h-full w-full object-cover" @error="(e) => onServerIconError(e, activeServer)" />
+            </div>
+            <div class="min-w-0">
+              <h1 class="font-display text-[32px] font-extrabold leading-none text-white drop-shadow-lg xl:text-[40px]">
+                {{ activeServer?.name || 'VoidRP' }}
+              </h1>
+              <div class="mt-2.5 flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+                <span v-if="activeServer?.mcVersion" class="rounded-md border border-white/14 bg-black/45 px-2 py-0.5 font-semibold text-white/88">
+                  MC {{ activeServer.mcVersion }}
+                </span>
+                <span v-if="activeServer?.loader" class="rounded-md border border-white/14 bg-black/45 px-2 py-0.5 uppercase text-white/75">
+                  {{ activeServer.loader }}
+                </span>
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-1.5 rounded-md border border-white/14 bg-black/45 px-2.5 py-0.5 text-white/80 transition hover:border-white/35 hover:text-white"
+                  title="Скопировать IP сервера"
+                  @click="copyIp"
+                >
+                  <span>{{ copiedIp ? 'IP скопирован!' : serverAddress }}</span>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="11" height="11">
+                    <rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <p v-if="activeServer?.description" class="mt-3.5 max-w-[540px] text-[13.5px] leading-6 on-dark-muted">
+            {{ activeServer.description }}
+          </p>
+        </div>
+
+        <!-- Tactical Launch Dock (no overflow-hidden so btn-play glow never clips!) -->
+        <div class="home-dock void-corners mt-6 rounded-[20px] p-3.5">
           <div class="flex flex-wrap items-center gap-3">
             <button
               type="button"
@@ -388,6 +412,17 @@ function openGameFolder() {
   transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
 }
+.home-stage__bg-layer {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  opacity: 0;
+  transition: opacity 0.46s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.home-stage__bg-layer.is-active {
+  opacity: 1;
+}
 .home-stage__grid {
   position: absolute;
   inset: 0;
@@ -404,6 +439,7 @@ function openGameFolder() {
   inset: 0;
   pointer-events: none;
   background: radial-gradient(ellipse 56% 68% at 78% 55%, color-mix(in srgb, var(--w-acc, #8b5cf6) 28%, transparent), transparent 70%);
+  transition: background 0.4s ease;
 }
 
 /* Floating pixel voxel embers */
@@ -423,50 +459,80 @@ function openGameFolder() {
   100% { transform: translate3d(28px, -740px, 0) rotate(90deg); opacity: 0; }
 }
 
-/* 3D Hero Guardian anchored DEEP behind the dock (bottom: -36px) + soft bottom gradient fade mask
-   so the cut lower edge of the character NEVER peeks above the dock even at max mouse parallax + float peak */
+/* 3D Hero Guardian anchored DEEP behind the dock (bottom: -36px) with overflow: visible
+   and drop-shadow OUTSIDE the masked <img> so edge glow/light NEVER gets clipped! */
 .home-hero-anchor {
   position: absolute;
-  right: clamp(16px, 3.2vw, 56px);
+  right: clamp(8px, 2.2vw, 42px);
   bottom: -36px;
-  height: clamp(430px, 86%, 760px);
-  width: clamp(320px, 38vw, 560px);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
+  height: clamp(450px, 89%, 790px);
+  width: clamp(360px, 43vw, 640px);
   z-index: 4;
+  overflow: visible;
   transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
 }
 .home-hero-aura {
   position: absolute;
-  bottom: 50px;
+  bottom: 60px;
   left: 50%;
-  width: 82%;
-  height: 70%;
+  width: 78%;
+  height: 68%;
   transform: translateX(-50%);
   border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--w-acc, #8b5cf6) 34%, transparent) 0%, transparent 68%);
-  filter: blur(26px);
+  background: radial-gradient(circle, color-mix(in srgb, var(--w-acc, #8b5cf6) 34%, transparent) 0%, transparent 70%);
+  filter: blur(34px);
   pointer-events: none;
+  transition: background 0.4s ease;
 }
-.home-hero {
+.home-hero-float {
   position: relative;
+  width: 100%;
   height: 100%;
-  width: auto;
-  max-width: 100%;
-  object-fit: contain;
-  object-position: bottom center;
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 72%, rgba(0, 0, 0, 0.42) 87%, transparent 99%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 72%, rgba(0, 0, 0, 0.42) 87%, transparent 99%);
-  filter:
-    drop-shadow(0 22px 40px rgba(0, 0, 0, 0.7))
-    drop-shadow(0 0 26px color-mix(in srgb, var(--w-acc, #8b5cf6) 36%, transparent));
+  overflow: visible;
   animation: heroFloat 6.2s ease-in-out infinite;
 }
 @keyframes heroFloat {
   0%, 100% { transform: translateY(0) scale(1); }
   50%      { transform: translateY(-9px) scale(1.012); }
+}
+.home-hero-slot {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: visible;
+  opacity: 0;
+  transform: translate3d(26px, 8px, 0) scale(0.955);
+  filter:
+    drop-shadow(0 20px 38px rgba(0, 0, 0, 0.68))
+    drop-shadow(0 0 28px color-mix(in srgb, var(--slot-acc, var(--w-acc, #8b5cf6)) 40%, transparent));
+  transition:
+    opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.44s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform;
+}
+.home-hero-slot.is-active {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+.home-hero-img {
+  height: 100%;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  object-position: bottom center;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 73%, rgba(0, 0, 0, 0.44) 87%, transparent 99%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 73%, rgba(0, 0, 0, 0.44) 87%, transparent 99%);
+}
+
+.home-identity {
+  animation: homeIdentityIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes homeIdentityIn {
+  from { opacity: 0; transform: translate3d(0, 8px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 .world-tab {
@@ -492,7 +558,7 @@ function openGameFolder() {
   border-color: var(--t-acc, var(--acc));
   background: color-mix(in srgb, var(--t-acc, var(--acc)) 24%, rgba(8, 11, 22, 0.82));
   color: #fff;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38), 0 0 18px color-mix(in srgb, var(--t-acc, var(--acc)) 26%, transparent);
 }
 
 .home-chip {
@@ -524,25 +590,14 @@ function openGameFolder() {
   box-shadow: 0 22px 54px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
-.bg-enter-active, .bg-leave-active { transition: opacity 0.6s ease; }
-.bg-enter-from, .bg-leave-to { opacity: 0; }
-
-.hero-enter-active, .hero-leave-active { transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.16, 1, 0.3, 1); }
-.hero-enter-from { opacity: 0; transform: translateX(24px) scale(0.96); }
-.hero-leave-to { opacity: 0; transform: translateX(-14px) scale(0.96); }
-
-.identity-enter-active, .identity-leave-active { transition: opacity 0.28s ease, transform 0.28s ease; }
-.identity-enter-from { opacity: 0; transform: translateY(8px); }
-.identity-leave-to { opacity: 0; transform: translateY(-6px); }
-
 @media (max-width: 1120px) {
   .home-hero-anchor {
     right: -18px;
-    height: 360px;
+    height: 390px;
     opacity: 0.55;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .home-hero, .home-ember { animation: none; }
+  .home-hero-float, .home-ember, .home-identity { animation: none; }
 }
 </style>

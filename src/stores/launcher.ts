@@ -686,15 +686,20 @@ export const useLauncherStore = defineStore('launcher', () => {
     }
   }
 
+  let selectServerSeq = 0
+
   async function fetchServers() {
+    const seqAtStart = selectServerSeq
     try {
       const data = await readJson<{ servers: GameServer[]; selectedSlug: string | null }>('/api/servers')
       serverList.value = Array.isArray(data.servers) ? data.servers : []
-      selectedSlug.value = data.selectedSlug ?? selectedSlug.value
-      // Default the selection to the default/first server when none is chosen.
-      if (!selectedSlug.value && serverList.value.length > 0) {
-        const def = serverList.value.find((s) => s.isDefault) ?? serverList.value[0]
-        selectedSlug.value = def.slug
+      if (seqAtStart === selectServerSeq) {
+        selectedSlug.value = data.selectedSlug ?? selectedSlug.value
+        // Default the selection to the default/first server when none is chosen.
+        if (!selectedSlug.value && serverList.value.length > 0) {
+          const def = serverList.value.find((s) => s.isDefault) ?? serverList.value[0]
+          selectedSlug.value = def.slug
+        }
       }
     } catch {
       // CoreHost or backend unavailable — keep whatever we had.
@@ -703,20 +708,24 @@ export const useLauncherStore = defineStore('launcher', () => {
   }
 
   async function selectServer(slug: string) {
+    const seq = ++selectServerSeq
+    selectedSlug.value = slug
+    bpProfile.value = null
     try {
       const data = await readJson<{ selectedSlug: string | null; state?: LauncherState }>('/api/servers/select', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ slug }),
       })
+      if (seq !== selectServerSeq) return selectedSlug.value
       selectedSlug.value = data.selectedSlug ?? slug
       // CoreHost returns dashboard re-scoped to the new server.
       if (data.state) applyState(data.state)
     } catch {
+      if (seq !== selectServerSeq) return selectedSlug.value
       selectedSlug.value = slug
     }
     // Refresh view-local data (battle pass) for the new server.
-    bpProfile.value = null
     const nick = state.accountPrimaryText
     if (nick && nick !== 'Гость') void fetchBattlePass(nick)
     return selectedSlug.value

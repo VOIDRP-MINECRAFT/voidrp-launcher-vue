@@ -79,7 +79,7 @@ function mixRgb(a: number[], b: number[], t: number) {
 function serverAccentVars(): Record<string, string> {
   const active = launcher.serverList.find((s) => s.slug === launcher.selectedSlug)
   const base = parseHex(resolveWorldAccent(active))
-  const second = mixRgb(base, [28, 18, 86], 0.32)
+  const second = mixRgb(base, [14, 16, 28], 0.24)
   const soft = mixRgb(base, [255, 255, 255], 0.28)
   const pale = mixRgb(base, [255, 255, 255], 0.56)
   const rgb = (c: number[]) => c.join(', ')

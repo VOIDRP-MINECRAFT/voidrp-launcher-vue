@@ -1,3 +1,5 @@
+import { resolveWorldFallbackIcon } from '../data/worldVisuals'
+
 const API_PUBLIC_HEAD = 'https://api.void-rp.ru/api/v1/public/player-head'
 
 function hashNick(nick: string): number {
@@ -46,9 +48,21 @@ export function onPlayerHeadError(event: Event, nick?: string | null): void {
   }
 }
 
-export function onServerIconError(event: Event): void {
+export function onServerIconError(event: Event, server?: { slug?: string | null; name?: string | null } | null): void {
   const img = event.target as HTMLImageElement | null
-  if (!img || img.dataset.sfb === '1') return
-  img.dataset.sfb = '1'
-  img.src = './logo.jpg'
+  if (!img) return
+  const stage = Number(img.dataset.sfb || 0)
+  if (stage === 0) {
+    img.dataset.sfb = '1'
+    const fb = resolveWorldFallbackIcon(server)
+    if (fb && !img.src.endsWith(fb.replace('./', '/'))) {
+      img.src = fb
+      return
+    }
+  }
+  if (stage < 2) {
+    img.dataset.sfb = '2'
+    img.onerror = null
+    img.src = './logo.jpg'
+  }
 }
