@@ -49,6 +49,13 @@ export const WORLD_PRESETS: Record<string, WorldVisualPreset> = {
     icon: './worlds/skyblock-icon.webp',
     tag: 'ONEBLOCK · SKYBLOCK',
   },
+  desert: {
+    accent: '#f59e0b',
+    banner: './worlds/desert.webp',
+    hero: './worlds/hero-desert.webp',
+    icon: './worlds/desert-icon.webp',
+    tag: 'CREATE · ПУСТЫНЯ',
+  },
 }
 
 interface ServerLike {
