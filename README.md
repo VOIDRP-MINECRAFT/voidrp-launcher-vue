@@ -5,7 +5,7 @@
 ![Electron](https://img.shields.io/badge/Electron-Vue%203%20%2B%20TS-47848F?logo=electron&logoColor=white)
 ![.NET](https://img.shields.io/badge/.NET-8-512BD4?logo=dotnet&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey)
-![Version](https://img.shields.io/badge/version-4.0.40-8b5cf6)
+![Version](https://img.shields.io/badge/version-4.0.66-8b5cf6)
 [![Build](https://github.com/VOIDRP-MINECRAFT/voidrp-launcher-vue/actions/workflows/build.yml/badge.svg)](https://github.com/VOIDRP-MINECRAFT/voidrp-launcher-vue/actions/workflows/build.yml)
 ![License](https://img.shields.io/badge/license-proprietary-red)
 
@@ -54,16 +54,17 @@ flowchart LR
     B[("minecraft-backend")]
     CDN[("void-rp.ru/launcher<br/>пак и манифесты")]
     MC["Minecraft"]
-    S1["🏰 VoidRP<br/>модовый"]
-    S2["🌱 Origins<br/>плагинный"]
+    S1["⚔️ Clasic Shkololo<br/>1.8–26.4 + Bedrock"]
+    S2["🏝️ SkyBlock & OneBlock<br/>Paper 26.4"]
+    S3["🏜️ VoidRP: Desert<br/>NeoForge 1.21.1"]
 
     P --> R
     R <-- "IPC" --> E <-- "HTTP" --> C
     C -- "JWT · play-ticket · каталог серверов<br/>правила крашей · настройки игры" --> B
     C -- "манифест + файлы<br/>SHA-256, HTTP/2" --> CDN
     C -- "запуск JVM" --> MC
-    MC -- "билет в play-ticket.json<br/>(auth-bridge)" --> S1
-    MC -- "билет меткой в адресе<br/>(auth-plugin)" --> S2
+    MC -- "билет (auth-plugin)" --> S1 & S2
+    MC -- "билет в play-ticket.json (auth-bridge)" --> S3
 ```
 
 ---

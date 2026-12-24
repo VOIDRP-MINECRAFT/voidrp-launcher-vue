@@ -56,6 +56,13 @@ export const WORLD_PRESETS: Record<string, WorldVisualPreset> = {
     icon: './worlds/desert-icon.webp',
     tag: 'CREATE · ПУСТЫНЯ',
   },
+  classic: {
+    accent: '#22c55e',
+    banner: './worlds/classic.webp',
+    hero: './worlds/hero-classic.webp',
+    icon: './worlds/classic-icon.webp',
+    tag: '1.8–26.4 · BEDROCK',
+  },
 }
 
 interface ServerLike {
@@ -76,6 +83,7 @@ function matchPreset(server?: ServerLike | null): WorldVisualPreset | null {
   if (name.includes('build') || name.includes('стройк') || name.includes('турнир')) return WORLD_PRESETS.build
   if (name.includes('skyblock') || name.includes('oneblock') || name.includes('скайблок')) return WORLD_PRESETS.skyblock
   if (name.includes('desert') || name.includes('пустын')) return WORLD_PRESETS.desert
+  if (name.includes('classic') || name.includes('clasic') || name.includes('shkololo')) return WORLD_PRESETS.classic
   if (name.includes('vexvol')) return WORLD_PRESETS.vexvol
   if (name.includes('evolution') || name.includes('voidrp')) return WORLD_PRESETS.voidrp
   return null
